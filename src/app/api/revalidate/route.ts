@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { revalidateTag } from "next/cache";
-import { tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { pathsForCrmEvent, tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
 
 /**
  * Вебхук CRM: скидає кеш, коли в CRM змінилися товари. Каталог кешується днями
@@ -58,7 +58,9 @@ export async function POST(request: Request) {
   if (signature) {
     const crmTags = tagsForCrmEvent(parsed);
     for (const tag of crmTags) revalidateTag(tag, { expire: 0 });
-    return Response.json({ revalidated: crmTags });
+    const paths = pathsForCrmEvent(parsed);
+    for (const [path, type] of paths) revalidatePath(path, type);
+    return Response.json({ revalidated: crmTags, paths: paths.map(([path]) => path) });
   }
 
   const requested = (parsed as { tags?: unknown } | undefined)?.tags;
