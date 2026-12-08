@@ -52,10 +52,12 @@ export async function POST(request: Request) {
     parsed = undefined;
   }
 
-  // "max" — читачі бачать старі дані, доки поруч підвантажуються свіжі.
+  // { expire: 0 }: дані зникають одразу, і наступний відвідувач отримує свіжу
+  // сторінку. З "max" сторінка перебудовувалась зі старих даних, доки ті
+  // оновлювались у фоні, і нова ціна з’являлась лише через годину.
   if (signature) {
     const crmTags = tagsForCrmEvent(parsed);
-    for (const tag of crmTags) revalidateTag(tag, "max");
+    for (const tag of crmTags) revalidateTag(tag, { expire: 0 });
     return Response.json({ revalidated: crmTags });
   }
 
