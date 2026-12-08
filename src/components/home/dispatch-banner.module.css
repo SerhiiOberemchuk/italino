@@ -123,3 +123,9 @@
   font-weight: 400;
   color: rgb(255 247 238 / 0.6);
 }
+
+
+.panel { border-radius: 24px; }
+.date { font-weight: 800; letter-spacing: -.035em; }
+.eyebrow, .tWhen { color: var(--lime); }
+.tItemHot::before { background: var(--lime); box-shadow: 0 0 0 5px rgb(229 246 154 / .15); }

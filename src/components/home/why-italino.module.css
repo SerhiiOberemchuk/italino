@@ -63,3 +63,8 @@
   line-height: 1.6;
   color: var(--ink-70);
 }
+
+
+.section { padding-block: 3rem; background: #fff; }
+.item { background: #f4f4f2; border-radius: 18px; }
+.icon { border-radius: 14px; background: var(--lime); color: var(--ink); }

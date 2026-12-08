@@ -1,0 +1,28 @@
+/**
+ * Які теги кешу скидає подія вебхука CRM (рішення власника 2026-12-08: кеш
+ * каталогу живе днями, свіжість дає вебхук). Подія каталогу скидає каталог і
+ * товари (там ціни й наявність), а також сторінки названих моделей — ключ
+ * моделі CRM той самий, що в адресі `/product/{key}`. Події, яких сайт не
+ * кешує, нічого не скидають.
+ */
+const CATALOG_EVENTS = new Set([
+  "product.created",
+  "product.updated",
+  "product.deleted",
+  "catalog.changed",
+  "review.created",
+  "review.updated",
+  "review.deleted",
+]);
+
+export function tagsForCrmEvent(body: unknown): string[] {
+  if (!body || typeof body !== "object") return [];
+  const { event, data } = body as { event?: unknown; data?: Record<string, unknown> };
+  if (typeof event !== "string" || !CATALOG_EVENTS.has(event)) return [];
+  const keys = new Set<string>();
+  if (typeof data?.modelKey === "string") keys.add(data.modelKey);
+  if (Array.isArray(data?.modelKeys) && data.truncated !== true) {
+    for (const key of data.modelKeys) if (typeof key === "string") keys.add(key);
+  }
+  return ["catalog", "products", ...[...keys].map((key) => `product-${key.slice(0, 180)}`)];
+}

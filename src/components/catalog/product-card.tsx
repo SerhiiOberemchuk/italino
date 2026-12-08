@@ -1,8 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { HeartIcon } from "@/components/ui/icons";
+import { rememberProductPreview } from "@/components/catalog/product-transition-preview";
+import { productTransitionName } from "@/lib/catalog/transition-name";
 import { swatchColor } from "@/lib/catalog/colors";
 import type { ProductCard as ProductCardModel } from "@/lib/catalog/product-cards";
 import { useFavoritesStore, useIsFavorite } from "@/lib/favorites";
@@ -18,8 +21,10 @@ export function ProductCard({ product }: { product: ProductCardModel }) {
 
   return (
     <article className={styles.card}>
-      <Link href={product.href} className={styles.media} aria-label={product.name}>
+      <Link href={product.href} className={styles.media} aria-label={product.name} onNavigate={() => rememberProductPreview(product.id, product.image)}>
         {product.image ? (
+          <ViewTransition name={productTransitionName(product.id)} share="product-morph" default="none">
+          <span className={styles.transitionImage}>
           <Image
             src={product.image}
             alt={product.imageAlt}
@@ -27,6 +32,8 @@ export function ProductCard({ product }: { product: ProductCardModel }) {
             className={styles.img}
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, 50vw"
           />
+          </span>
+          </ViewTransition>
         ) : null}
         {product.badge === "sale" && product.discountPercent ? (
           <span className={`${styles.badge} ${styles.badgeSale}`}>
@@ -51,7 +58,7 @@ export function ProductCard({ product }: { product: ProductCardModel }) {
       <div className={styles.body}>
         {product.brand ? <p className={styles.brand}>{product.brand}</p> : null}
         <h3 className={styles.name}>
-          <Link href={product.href}>{product.name}</Link>
+          <Link href={product.href} onNavigate={() => rememberProductPreview(product.id, product.image)}>{product.name}</Link>
         </h3>
         <p className={styles.price}>
           {product.price !== null ? (

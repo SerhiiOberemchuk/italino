@@ -8,7 +8,7 @@ import {
 import { CartLink } from "@/components/cart/cart-link";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { FavoritesLink } from "@/components/favorites/favorites-link";
-import { getCustomerAccountUrl } from "@/lib/crm/catalog";
+import { getCustomerAccount, getCustomerAccountUrl } from "@/lib/crm/catalog";
 import { MobileMenu } from "./mobile-menu";
 import styles from "./site-header.module.css";
 
@@ -34,7 +34,8 @@ async function AccountLink() {
 }
 
 async function MobileMenuWithAccount() {
-  return <MobileMenu accountUrl={await getCustomerAccountUrl()} />;
+  const { businessUrl, url } = await getCustomerAccount();
+  return <MobileMenu accountUrl={url} businessUrl={businessUrl} />;
 }
 
 export function SiteHeader() {

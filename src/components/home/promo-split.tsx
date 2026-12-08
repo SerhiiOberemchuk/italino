@@ -9,7 +9,7 @@ type Props = {
   maxDiscount: number | null;
 };
 
-export function PromoSplit({ saleImage, businessImage, maxDiscount }: Props) {
+export function PromoSplit({ saleImage, maxDiscount }: Props) {
   return (
     <section className={`wrap ${styles.section}`} aria-label="Sale та пропозиція для бізнесу">
       <div className={styles.grid}>
@@ -40,11 +40,9 @@ export function PromoSplit({ saleImage, businessImage, maxDiscount }: Props) {
             </p>
             <span className={`btn btn--ghost ${styles.btn}`}>Отримати пропозицію</span>
           </div>
-          {businessImage ? (
-            <div className={styles.img} aria-hidden="true">
-              <Image src={businessImage} alt="" fill sizes="280px" />
-            </div>
-          ) : null}
+          <div className={`${styles.img} ${styles.businessImage}`} aria-hidden="true">
+            <Image src="/business-kit.webp" alt="" fill sizes="(max-width: 767px) 100vw, 30vw" />
+          </div>
         </Link>
       </div>
     </section>

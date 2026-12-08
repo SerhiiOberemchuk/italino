@@ -1,91 +1,36 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/ui/icons";
-import type { CategoryTint, HomeCategory } from "@/lib/catalog/categories";
-import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
+import type { HomeCategory } from "@/lib/catalog/categories";
 import styles from "./hero.module.css";
-
-const TINT_CLASS: Record<CategoryTint, string> = {
-  lime: styles.tintLime,
-  sky: styles.tintSky,
-  tomato: styles.tintTomato,
-  mint: styles.tintMint,
-  sand: styles.tintSand,
-};
 
 type Props = {
   showcase: readonly (HomeCategory & { image: string })[];
-  /** Моделей у каталозі; `null` — CRM зараз недоступна. */
   modelCount: number | null;
 };
 
-function modelsLabel(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${count} модель`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} моделі`;
-  return `${count} моделей`;
-}
-
-export function Hero({ showcase, modelCount }: Props) {
+export function Hero({ modelCount }: Props) {
   return (
     <section className={styles.hero} aria-labelledby="hero-title">
+      <div className={styles.media}>
+        <Image src="/hero-oberem.webp" alt="" fill priority sizes="(max-width: 1023px) 100vw, 64vw" />
+        <Link href="/contacts" className={styles.card}>
+          <span className={styles.cardImage}><Image src="/customize-card-tee.webp" alt="" fill sizes="140px" /></span>
+          <span className={styles.cardText}><strong>Мерч для бізнесу</strong><span>За запитом</span></span>
+          <span className={styles.cardArrow}><ArrowRightIcon /></span>
+        </Link>
+      </div>
       <div className={`wrap ${styles.inner}`}>
         <div className={styles.copy}>
-          <p className={styles.pill}>
-            Щотижнева поставка з Мілана
-          </p>
-          <h1 id="hero-title" className={styles.title}>
-            Речі, які працюють <em>щодня</em>.
-          </h1>
-          <p className={styles.lead}>
-            Практичні речі на кожен день з доставкою по всій Україні. Ви замовляєте онлайн — ми
-            щотижня привозимо ваше замовлення зі складу в Мілані. Ціни в гривнях, від однієї штуки.
-          </p>
+          <p className={styles.eyebrow}>Речі з Італії для кожного дня</p>
+          <h1 id="hero-title" className={styles.title}>Стильні речі для <em>щоденних моментів</em>.</h1>
+          <p className={styles.lead}>Сумки, рюкзаки, пляшки та інші практичні знахідки. Замовляйте онлайн — доставимо зі складу в Мілані в Україну.</p>
           <div className={styles.ctas}>
-            <Link href="/catalog" className="btn btn--primary">
-              Обрати в каталозі <ArrowRightIcon />
-            </Link>
-            <Link href="/contacts" className="btn btn--ghost">
-              Для бізнесу
-            </Link>
+            <Link href="/catalog" className="btn btn--primary">Обрати в каталозі <ArrowRightIcon /></Link>
+            <Link href="/delivery" className="btn btn--ghost">Про доставку</Link>
           </div>
-          <dl className={styles.stats}>
-            {modelCount ? (
-              <div>
-                <dt>У каталозі</dt>
-                <dd>{modelsLabel(modelCount)}</dd>
-              </div>
-            ) : null}
-            <div>
-              <dt>Відправка</dt>
-              <dd>{SCHEDULE_COPY.dispatchEvery[0].toUpperCase() + SCHEDULE_COPY.dispatchEvery.slice(1)}</dd>
-            </div>
-            <div>
-              <dt>Повернення</dt>
-              <dd>14 днів</dd>
-            </div>
-          </dl>
+          {modelCount ? <p className={styles.count}>У каталозі {modelCount} моделей</p> : null}
         </div>
-
-        <ul className={styles.showcase}>
-          {showcase.slice(0, 4).map((item, index) => (
-            <li key={item.id} className={`${styles.tile} ${TINT_CLASS[item.tint]}`}>
-              <Link href={item.href} className={styles.tileLink}>
-                <span className={styles.tileImg}>
-                  <Image
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    priority={index < 2}
-                    sizes="(min-width: 1024px) 22vw, 45vw"
-                  />
-                </span>
-                <span className={styles.tileLabel}>{item.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );

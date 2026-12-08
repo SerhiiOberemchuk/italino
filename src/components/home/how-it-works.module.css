@@ -94,3 +94,10 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+
+.section { padding-block: 3rem; }
+.step { background: #f4f4f2; border-radius: 18px; box-shadow: none; }
+.step:hover { box-shadow: none; background: #ececea; }
+.num { font-style: normal; font-weight: 800; color: var(--ink); }
+.icon { background: var(--lime); }

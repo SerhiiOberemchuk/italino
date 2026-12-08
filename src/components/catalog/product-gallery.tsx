@@ -1,7 +1,10 @@
 "use client";
 
 import Image, { getImageProps } from "next/image";
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { ViewTransition, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useParams } from "next/navigation";
+import { clearProductPreview, getProductPreview, getServerProductPreview, subscribeProductPreview } from "@/components/catalog/product-transition-preview";
+import { productTransitionName } from "@/lib/catalog/transition-name";
 import Lightbox, { type Labels } from "yet-another-react-lightbox";
 import Counter from "yet-another-react-lightbox/plugins/counter";
 import Inline from "yet-another-react-lightbox/plugins/inline";
@@ -38,6 +41,11 @@ const LABELS: Labels = {
  */
 export function ProductGallery() {
   const { variants, selected } = useVariantSelection();
+  const params = useParams<{ slug?: string; sku?: string }>();
+  const transitionKey = params.slug ?? params.sku;
+  useEffect(() => {
+    if (transitionKey) clearProductPreview(transitionKey);
+  }, [transitionKey]);
   const images = galleryFor(variants, selected);
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -78,6 +86,7 @@ export function ProductGallery() {
 
   return (
     <div className={styles.gallery}>
+      <ViewTransition name={transitionKey ? productTransitionName(transitionKey) : undefined} share="product-morph" default="none">
       <div className={styles.stage}>
         {/* Постер: поточне фото вже в HTML, до гідрації й вимірювання каруселі. Альт — у слайдів. */}
         <Image
@@ -122,6 +131,7 @@ export function ProductGallery() {
           }}
         />
       </div>
+      </ViewTransition>
 
       {single ? null : (
         <div className={styles.thumbs} role="group" aria-label="Мініатюри фото">
@@ -160,11 +170,16 @@ export function ProductGallery() {
 
 /** Скелетон галереї: головне фото є завжди, мініатюри — не в кожної моделі. */
 export function ProductGallerySkeleton() {
+  const preview = useSyncExternalStore(subscribeProductPreview, getProductPreview, getServerProductPreview);
+  const image = preview?.image ?? null;
+  const key = preview?.key;
   return (
     <div className={styles.gallery} aria-hidden="true">
-      <div className={styles.stage}>
-        <Skeleton variant="block" className={styles.skeleton} />
-      </div>
+      <ViewTransition name={image && key ? productTransitionName(key) : undefined} share="product-morph" default="none">
+        <div className={styles.stage}>
+          {image ? <Image src={image} alt="" fill sizes={STAGE_SIZES} className={styles.image} /> : <Skeleton variant="block" className={styles.skeleton} />}
+        </div>
+      </ViewTransition>
     </div>
   );
 }

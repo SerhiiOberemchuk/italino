@@ -109,3 +109,15 @@
 .link:hover {
   color: var(--tomato);
 }
+
+
+.section { padding-block: 3rem; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1.6rem; }
+.card { border-radius: 18px; background: #f4f4f2; box-shadow: none; }
+.card:hover { box-shadow: none; background: #ececea; }
+.media { aspect-ratio: 2 / 1; background: transparent; }
+.media img { mix-blend-mode: multiply; }
+.body { padding: 1rem 1.2rem 1.2rem; }
+.body h3 { font-weight: 700; font-size: 1.3rem; }
+.tagline { color: var(--ink-70); }
+.text { display: none; }

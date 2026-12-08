@@ -1,9 +1,33 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SellerDetails } from "@/components/legal/seller-details";
+import { getCustomerAccount } from "@/lib/crm/catalog";
 import { STORE } from "@/lib/store";
 import styles from "../legal/legal.module.css";
 
 export const metadata: Metadata = { title: "Контакти та реквізити продавця", description: "Контакти й офіційні реквізити продавця інтернет-магазину Italino." };
+
+/**
+ * Двері для компаній: заявка на оптову співпрацю подається з особистого
+ * кабінету. Розділ є лише поки CRM віддає його адресу — без неї сторінка така
+ * сама, як була.
+ */
+async function WholesaleSection() {
+  const { businessUrl } = await getCustomerAccount();
+  if (!businessUrl) return null;
+  return (
+    <section className={styles.section}>
+      <h2>Оптовим клієнтам</h2>
+      <p>
+        Купуєте для компанії? Увійдіть в особистий кабінет і подайте заявку на оптову співпрацю: там видно, на якому
+        вона етапі, а після схвалення звідти відкривається оптовий кабінет із цінами, замовленнями й документами.
+      </p>
+      <p>
+        <a href={businessUrl}>Подати заявку в кабінеті</a>
+      </p>
+    </section>
+  );
+}
 
 export default function Page() {
   return (
@@ -32,6 +56,10 @@ export default function Page() {
             цілодобово й відповідаємо в робочий час.
           </p>
         </section>
+
+        <Suspense fallback={null}>
+          <WholesaleSection />
+        </Suspense>
 
         <section className={styles.section}>
           <h2>Оплата</h2>

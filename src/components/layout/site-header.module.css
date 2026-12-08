@@ -2,7 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgb(255 247 238 / 0.86);
+  background: rgb(255 255 255 / 0.97);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--ink-10);
@@ -61,7 +61,7 @@
   height: 40px;
   margin-right: 6px;
   padding: 0 14px 0 12px;
-  border-radius: var(--radius-pill);
+  border-radius: 10px;
   background: var(--ink);
   color: var(--paper);
   font-size: 14px;
@@ -246,3 +246,10 @@
   font-weight: 600;
   line-height: 1;
 }
+
+@media (min-width: 1024px) { .inner { height: 92px; gap: 1.5rem; } .logo { --brand-word-size: 42px; } }
+.logo :global(svg) { display: none; }
+.navLink { padding: .7rem 1rem; background: #f4f4f2; }
+.navAccent { color: var(--ink); background: var(--lime); }
+.catalogBtn { border-radius: 10px; }
+.search { border-radius: 10px; }

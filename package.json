@@ -14,32 +14,32 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@heroui/react": "^3.2.7",
+    "@heroui/react": "^3.2.8",
     "@microsoft/clarity": "^1.0.2",
-    "@next/third-parties": "^16.4.5",
+    "@next/third-parties": "^16.5.1",
     "@react-aria/ssr": "^3.10.1",
     "@react-aria/utils": "^3.34.1",
-    "next": "16.4.5",
+    "next": "16.5.1",
     "react": "19.3.1",
-    "react-aria-components": "^1.22.1",
+    "react-aria-components": "^1.23.0",
     "react-dom": "19.3.1",
     "tailwindcss": "^4.3.5",
-    "yet-another-react-lightbox": "^3.33.0",
+    "yet-another-react-lightbox": "^3.33.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.8",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
-    "eslint": "^10.14.0",
-    "eslint-config-next": "16.4.5",
-    "jsdom": "^31.0.0",
-    "typescript": "~7.0.2",
-    "vite": "^8.3.7",
-    "vitest": "^5.1.0"
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.1",
+    "jsdom": "^31.0.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

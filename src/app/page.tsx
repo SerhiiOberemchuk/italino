@@ -3,6 +3,7 @@ import { CategoryTiles } from "@/components/home/category-tiles";
 import { DispatchBanner } from "@/components/home/dispatch-banner";
 import { Hero } from "@/components/home/hero";
 import { HowItWorks } from "@/components/home/how-it-works";
+import { Lifestyle } from "@/components/home/lifestyle";
 import { Newsletter } from "@/components/home/newsletter";
 import { ProductRail } from "@/components/home/product-rail";
 import { PromoSplit } from "@/components/home/promo-split";
@@ -55,6 +56,7 @@ export default async function HomePage() {
           : "Незабаром тут з’являться товари."
         }
       />
+      <Lifestyle />
       <BrandStrip brands={brands} />
       {/* Найбільшу знижку не рахуємо: для цього довелося б читати весь склад. */}
       <PromoSplit saleImage={saleImage} businessImage={businessImage} maxDiscount={null} />

@@ -130,7 +130,7 @@ async function fetchCatalogPage(query: CatalogQuery): Promise<CatalogPage> {
  */
 export async function getCatalogPage(query: CatalogQuery): Promise<CatalogPage> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 300, expire: 86_400 });
+  cacheLife("days");
   cacheTag("catalog", "products");
   return fetchCatalogPage(query);
 }
@@ -138,7 +138,7 @@ export async function getCatalogPage(query: CatalogQuery): Promise<CatalogPage> 
 /** Картки обраного одним запитом (`keys`, до 100) у збереженому порядку. */
 export async function getModelCards(keys: readonly string[]): Promise<CatalogCard[]> {
   "use cache: remote";
-  cacheLife("minutes");
+  cacheLife("days");
   cacheTag("catalog", "products");
 
   const unique = [...new Set(keys)].slice(0, MAX_MODEL_KEYS);
@@ -176,7 +176,7 @@ function sitemapSkuQuery() {
 
 export async function getSitemapSkuPageCount(): Promise<number> {
   "use cache: remote";
-  cacheLife("minutes");
+  cacheLife("days");
   cacheTag("catalog", "products");
 
   const result = await crmGet<CrmProductList>("products", { ...shelfFilter(), perPage: 1, page: 1 });
@@ -188,7 +188,7 @@ export async function getSitemapSkuPageCount(): Promise<number> {
 
 export async function getSitemapSkus(page: number): Promise<SitemapSku[]> {
   "use cache: remote";
-  cacheLife("minutes");
+  cacheLife("days");
   cacheTag("catalog", "products");
 
   const result = await crmGet<CrmProductList>("products", { ...sitemapSkuQuery(), page });
@@ -219,7 +219,7 @@ function hasIdAndName(item: { id?: unknown; name?: unknown }): boolean {
  */
 export async function getStoreCategories(): Promise<CrmCategory[]> {
   "use cache: remote";
-  cacheLife("hours");
+  cacheLife("days");
   cacheTag("catalog", "categories");
 
   const result = await crmGet<CrmCategoryList>("categories", {
@@ -252,7 +252,7 @@ export type StoreBrand = {
  */
 export async function getStoreBrands(): Promise<StoreBrand[]> {
   "use cache: remote";
-  cacheLife("hours");
+  cacheLife("days");
   cacheTag("catalog", "products");
 
   const [models, brands] = await Promise.all([
@@ -342,7 +342,7 @@ async function fetchProductBySku(sku: string): Promise<CrmProduct | null> {
 
 export async function getStoreProductBySku(sku: string): Promise<CrmProduct | null> {
   "use cache: remote";
-  cacheLife("minutes");
+  cacheLife("days");
   cacheTag("catalog", "products");
   return fetchProductBySku(sku);
 }
@@ -355,13 +355,13 @@ type StoreModelKeys = { keys: string[]; complete: boolean };
 
 /**
  * Ключі всіх моделей вітрини — той самий фільтр складу, що й у сторінки товару.
- * ~14 запитів до CRM раз на 5 хвилин (або одразу після вебхука `catalog`).
+ * ~14 запитів до CRM раз на добу або одразу після вебхука CRM (тег `catalog`).
  * `complete: false`, якщо моделей більше, ніж уміщує набір: тоді відсутність
  * ключа нічого не доводить.
  */
 async function getStoreModelKeys(): Promise<StoreModelKeys> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 300, expire: 86_400 });
+  cacheLife("days");
   cacheTag("catalog", "products");
 
   const query = { ...storeFilter(), perPage: SITEMAP_PAGE_SIZE, sort: "newest" };
@@ -395,7 +395,7 @@ async function isStoreModelKey(key: string): Promise<boolean> {
 
 async function getCachedProductVariants(key: string): Promise<CrmProduct[]> {
   "use cache: remote";
-  cacheLife("minutes");
+  cacheLife("days");
   cacheTag("catalog", "products", `product-${key.slice(0, 180)}`);
   return fetchProductVariants(key);
 }
@@ -408,7 +408,7 @@ export async function getProductVariants(key: string): Promise<CrmProduct[]> {
 
 export async function getCapabilities() {
   "use cache: remote";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("capabilities");
   return (await crmGet<CrmCapabilities>("capabilities")).data;
 }
@@ -421,7 +421,7 @@ export async function getCapabilities() {
  */
 export async function getFreeShippingThreshold(): Promise<number | null> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 300, expire: 3_600 });
+  cacheLife("hours");
   cacheTag("capabilities");
   try {
     // Keep the fallback inside the cached scope. Cache Components surface a rejected
@@ -435,27 +435,47 @@ export async function getFreeShippingThreshold(): Promise<number | null> {
   }
 }
 
+export type CustomerAccountLinks = {
+  /** Розділ кабінету для оптових клієнтів. */
+  businessUrl: string | null;
+  /** Сам кабінет покупця. */
+  url: string | null;
+};
+
+const NO_ACCOUNT: CustomerAccountLinks = { businessUrl: null, url: null };
+
 /**
- * Адреса кабінету покупця, який CRM тримає для магазину на власній адресі
- * (`https://{магазин}.obriym.app/account`). `null` — кабінет вимкнено, не
- * налаштовано або CRM недоступна: тоді вітрина посилання не показує. Власник
- * вмикає й вимикає кабінет у CRM, і за 5 хвилин це доходить до сайту без
- * релізу; негайно — POST /api/revalidate з тегом `capabilities`.
+ * Адреси кабінету покупця, який CRM тримає для магазину на власній адресі
+ * (`https://{магазин}.obriym.app/account`). Кожна `null`, поки CRM її не дає:
+ * кабінет вимкнено, не налаштовано або CRM недоступна — тоді вітрина посилання
+ * не показує. `businessUrl` — розділ, де покупець подає заявку на оптову
+ * співпрацю; власник окремо вирішує, чи показувати його покупцям. Власник
+ * вмикає й вимикає це в CRM, і протягом години зміна доходить до сайту без релізу;
+ * негайно — POST /api/revalidate з тегом `capabilities`.
  */
-export async function getCustomerAccountUrl(): Promise<string | null> {
+export async function getCustomerAccount(): Promise<CustomerAccountLinks> {
   "use cache: remote";
-  // Шапка є на кожній сторінці, тож цей профіль задає ритм оновлення й
-  // статичних сторінок: 5 хвилин, як у порогу доставки, а не щохвилини.
-  cacheLife({ stale: 300, revalidate: 300, expire: 3_600 });
+  // Шапка є на кожній сторінці, тож цей профіль задає ритм оновлення всіх
+  // статичних сторінок. CRM не шле події про налаштування кабінету, тому
+  // годину, а не дні; негайно — POST /api/revalidate з тегом `capabilities`.
+  cacheLife("hours");
   cacheTag("capabilities");
   try {
     // Як і поріг доставки, помилку ловимо всередині кешу: під час пререндеру
     // відхилений кешований виклик спливає навіть у того, хто його ловить.
     const { customerAccount } = (await crmGet<CrmCapabilities>("capabilities")).data;
-    return httpsUrl(customerAccount?.url);
+    return {
+      businessUrl: httpsUrl(customerAccount?.businessUrl),
+      url: httpsUrl(customerAccount?.url),
+    };
   } catch {
-    return null;
+    return NO_ACCOUNT;
   }
+}
+
+/** Адреса кабінету покупця або `null`, коли його немає. */
+export async function getCustomerAccountUrl(): Promise<string | null> {
+  return (await getCustomerAccount()).url;
 }
 
 /** Лише https-адреса: посилання з CRM ніколи не стає `javascript:` чи http. */

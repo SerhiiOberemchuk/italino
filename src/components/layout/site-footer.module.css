@@ -193,3 +193,17 @@
   letter-spacing: 0.06em;
   color: var(--ink-70);
 }
+
+
+.top { padding-block: 3.5rem 3rem; }
+.brand p { font-size: 1rem; }
+.col h4 { color: var(--ink); font-size: 1.15rem; font-weight: 700; letter-spacing: -.02em; text-transform: none; }
+.col ul { font-size: .95rem; font-weight: 400; }
+.schedule { background: #f4f4f2; color: var(--ink); border-radius: 18px; }
+.schedule h4, .schedule strong { color: var(--ink); }
+.schedule ul { color: var(--ink-70); }
+.contacts svg { color: var(--ink); }
+
+
+.logo { --brand-word-size: 3.2rem; }
+.logo :global(svg) { display: none; }

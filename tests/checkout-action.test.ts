@@ -6,6 +6,7 @@ import { getOrCreatePaymentLink, getStoreOrderStatus } from "@/lib/crm/orders";
 import { ROZETKAPAY_PAYMENT_KEY } from "@/lib/store";
 import type { CrmProduct } from "@/lib/crm/types";
 vi.mock("next/headers", () => ({headers:vi.fn(async () => new Headers())}));
+vi.mock("next/cache", () => ({revalidateTag:vi.fn()}));
 vi.mock("@/lib/rate-limit", () => ({allowRequest:()=>true,clientKeyFromHeaders:()=>"test"}));
 vi.mock("@/lib/crm/catalog", () => ({getCapabilities:vi.fn(),getLiveProductBySku:vi.fn()}));
 vi.mock("@/lib/crm/orders", () => ({getOrCreatePaymentLink:vi.fn(),getStoreOrderStatus:vi.fn()}));

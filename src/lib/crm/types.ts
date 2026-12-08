@@ -176,8 +176,10 @@ export type CrmCapabilities = {
     /**
      * Кабінет покупця, який CRM тримає на адресі магазину. `url` є лише поки
      * кабінет відкритий; CRM без цього поля означає «кабінету немає».
+     * `businessUrl` — розділ кабінету для оптових клієнтів; він є лише поки
+     * власник показує його покупцям у CRM.
      */
-    customerAccount?: { url: string | null };
+    customerAccount?: { businessUrl?: string | null; url: string | null };
     payments: CrmCapabilityMethod[];
     shipping: CrmCapabilityMethod[];
   };

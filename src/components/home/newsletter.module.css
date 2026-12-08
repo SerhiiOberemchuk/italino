@@ -57,3 +57,11 @@
 .form:focus-within {
   box-shadow: inset 0 0 0 2px var(--ink);
 }
+
+
+.section { padding-block: 3rem; }
+.panel { padding: 1.7rem 2rem; border: 0; border-radius: 24px; background: #f2f9da; }
+.panel h2 { font-weight: 800; letter-spacing: -.035em; }
+.form { justify-content: flex-end; background: transparent; box-shadow: none; border-radius: 0; }
+.form:focus-within { box-shadow: none; }
+@media (max-width: 1023px) { .form { justify-content: flex-start; } }

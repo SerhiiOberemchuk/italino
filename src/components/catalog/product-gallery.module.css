@@ -114,3 +114,7 @@
   border-radius: 0;
   background: rgb(20 17 15 / 0.035);
 }
+
+
+.stage, .thumb, .carousel :global(.yarl__slide) { background: #f4f4f2; border-color: transparent; }
+.image, .thumb img { mix-blend-mode: multiply; }

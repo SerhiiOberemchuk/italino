@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import type { CartItem } from "@/lib/cart-item";
 import { sellableQuantity } from "@/lib/catalog/variants";
@@ -93,12 +94,17 @@ function currentCartItem(product: CrmProduct, quantity: number): CartItem {
 }
 
 /** Звіряє запитаний кошик із живими даними CRM: ціна, статус, наявність. */
-async function reconcileCart(requested: RequestedLine[]): Promise<{ cartItems: CartItem[]; cartChanged: boolean }> {
+async function reconcileCart(requested: RequestedLine[]): Promise<{
+  cartItems: CartItem[];
+  cartChanged: boolean;
+  modelKeys: string[];
+}> {
   const liveProducts = new Map(
     (await Promise.all(requested.map(async ({ sku }) => [sku, await getLiveProductBySku(sku)] as const)))
       .filter((entry): entry is readonly [string, CrmProduct] => entry[1] !== null),
   );
   const cartItems: CartItem[] = [];
+  const modelKeys = new Set<string>();
   let cartChanged = false;
 
   for (const line of requested) {
@@ -123,11 +129,16 @@ async function reconcileCart(requested: RequestedLine[]): Promise<{ cartItems: C
       continue;
     }
     cartItems.push(currentCartItem(product, quantity));
+    modelKeys.add(product.productGroupId ?? product.id);
     if (quantity !== line.quantity || product.price !== line.price || product.currency !== line.currency) {
       cartChanged = true;
     }
   }
-  return { cartItems, cartChanged: cartChanged || cartItems.length !== requested.length };
+  return {
+    cartItems,
+    cartChanged: cartChanged || cartItems.length !== requested.length,
+    modelKeys: [...modelKeys],
+  };
 }
 
 /** Кошик після відмови CRM `insufficient_stock`: кількості зрізано до `available`, нульові рядки прибрано. */
@@ -228,7 +239,7 @@ export async function submitCheckout(
   }
 
   try {
-    const { cartItems, cartChanged } = await reconcileCart(requested);
+    const { cartItems, cartChanged, modelKeys } = await reconcileCart(requested);
 
     const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     if (cartChanged || cartItems.length !== requested.length) {
@@ -323,6 +334,17 @@ export async function submitCheckout(
         }
       }
       throw error;
+    }
+
+    // Залишок куплених товарів змінився: їхні сторінки тримаються в кеші днями,
+    // тож скидаємо саме їх, а не весь каталог (рішення 2026-12-08).
+    // Замовлення вже в CRM: збій скидання кешу не має робити його невдалим.
+    if (!order.data.deduplicated) {
+      try {
+        for (const key of modelKeys) revalidateTag(`product-${key.slice(0, 180)}`, { expire: 0 });
+      } catch (error) {
+        console.error("[Checkout] cache invalidation failed", error);
+      }
     }
 
     let paymentUrl: string | undefined;

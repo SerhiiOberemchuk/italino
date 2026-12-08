@@ -21,8 +21,18 @@ const SERVICE = [
   { label: "Контакти", href: "/contacts" },
 ] as const;
 
-/** Кабінет покупця на адресі магазину в CRM — лише коли він відкритий. */
-export function MobileMenu({ accountUrl = null }: { accountUrl?: string | null }) {
+/**
+ * Кабінет покупця на адресі магазину в CRM — лише коли він відкритий;
+ * `businessUrl` — його розділ для оптових клієнтів, лише коли власник його
+ * показує.
+ */
+export function MobileMenu({
+  accountUrl = null,
+  businessUrl = null,
+}: {
+  accountUrl?: string | null;
+  businessUrl?: string | null;
+}) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
@@ -62,6 +72,9 @@ export function MobileMenu({ accountUrl = null }: { accountUrl?: string | null }
             {accountUrl ? (
               // Інша адреса, тож звичайне посилання, а не клієнтська навігація.
               <a href={accountUrl} onClick={() => setOpen(false)}>Особистий кабінет</a>
+            ) : null}
+            {businessUrl ? (
+              <a href={businessUrl} onClick={() => setOpen(false)}>Оптовим клієнтам</a>
             ) : null}
             {SERVICE.map((item) => (
               <Link key={item.label} href={item.href} onClick={() => setOpen(false)}>{item.label}</Link>

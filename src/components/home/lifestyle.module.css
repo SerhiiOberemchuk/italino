@@ -1,0 +1,11 @@
+.section { padding-block: 3rem; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1.6rem; }
+.tile { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 18px; background: var(--sand); }
+.tile img { object-fit: cover; transition: transform .4s var(--ease); }
+.tile:hover img { transform: scale(1.05); }
+.tile::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .55)); }
+.tile span { position: absolute; z-index: 1; left: 1.2rem; bottom: 1rem; display: flex; align-items: center; gap: .5rem; color: white; font-size: clamp(1.05rem, 1.5vw, 1.4rem); font-weight: 700; }
+.tile svg, .all svg { width: 19px; height: 19px; }
+.all { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; }
+.all:hover { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 760px) { .section { padding-block: 2rem; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; } .tile span { left: .8rem; bottom: .8rem; } }

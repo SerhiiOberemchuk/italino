@@ -1,15 +1,17 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
+import { tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
 
 /**
- * Вебхук CRM: скидає кеш каталогу, коли змінилися товари або умови магазину.
- * Без нього теги `catalog`/`products`/`categories`/`capabilities` оновлювалися б лише через
- * закінчення `cacheLife("minutes")`.
+ * Вебхук CRM: скидає кеш, коли в CRM змінилися товари. Каталог кешується днями
+ * (рішення власника 2026-12-08, скасовує рішення 2026-10-11 не підключати вебхук),
+ * тож без вебхука зміни доходили б до сайту лише за добу.
  *
  * Два способи виклику POST /api/revalidate:
- * - вебхук Obriym CRM: `x-obriym-signature: sha256=<HMAC-SHA256(секрет, сире тіло)>`,
- *   де секрет — той, що вписано у вебхук у CRM; тіло `{ event, timestamp, data }`
- *   скидає всі теги каталогу;
+ * - вебхук Obriym CRM (події `product.*`, `catalog.changed`, `review.*`):
+ *   `x-obriym-signature: sha256=<HMAC-SHA256(секрет, сире тіло)>`, де секрет — той,
+ *   що вписано у вебхук у CRM; тіло `{ event, timestamp, data }`. Скидає каталог,
+ *   товари й сторінки названих у події моделей (`modelKey`, `modelKeys`);
  * - вручну: заголовок `x-revalidate-secret` і тіло `{ "tags": ["products"] }`
  *   (без `tags` — усі теги каталогу).
  * Обидва звіряються з одним `REVALIDATE_SECRET`.
@@ -43,19 +45,26 @@ export async function POST(request: Request) {
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   }
 
-  let requested: unknown;
+  let parsed: unknown;
   try {
-    requested = (JSON.parse(body) as { tags?: unknown })?.tags;
+    parsed = JSON.parse(body);
   } catch {
-    requested = undefined;
+    parsed = undefined;
   }
 
+  // "max" — читачі бачать старі дані, доки поруч підвантажуються свіжі.
+  if (signature) {
+    const crmTags = tagsForCrmEvent(parsed);
+    for (const tag of crmTags) revalidateTag(tag, "max");
+    return Response.json({ revalidated: crmTags });
+  }
+
+  const requested = (parsed as { tags?: unknown } | undefined)?.tags;
   const tags = Array.isArray(requested)
     ? KNOWN_TAGS.filter((tag) => requested.includes(tag))
     : [...KNOWN_TAGS];
   if (!tags.length) return Response.json({ error: "Невідомий тег." }, { status: 400 });
 
-  // "max" — читачі бачать старі дані, доки поруч підвантажуються свіжі.
   for (const tag of tags) revalidateTag(tag, "max");
 
   return Response.json({ revalidated: tags });

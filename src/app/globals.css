@@ -15,20 +15,20 @@
   color-scheme: light only;
 
   /* Кольори */
-  --ink: #14110f;
+  --ink: #18191b;
   --ink-70: rgb(20 17 15 / 0.7);
   --ink-50: rgb(20 17 15 / 0.5);
   --ink-10: rgb(20 17 15 / 0.1);
-  --paper: #fff7ee;
+  --paper: #ffffff;
   --paper-70: rgb(255 247 238 / 0.7);
   --paper-55: rgb(255 247 238 / 0.55);
   --paper-20: rgb(255 247 238 / 0.2);
-  --sand: #f3e7d8;
+  --sand: #f4f4f2;
   --white: #ffffff;
-  --tomato: #ff4b2b;
-  --tomato-dark: #e63a1c;
-  --lime: #d8ff3e;
-  --lime-dark: #c9f22a;
+  --tomato: #ff6a13;
+  --tomato-dark: #e75500;
+  --lime: #e5f69a;
+  --lime-dark: #d6f24f;
   --sky: #3d6cff;
 
   /* Світлі відтінки для плиток із packshot-фото (біле тло фото зникає через multiply) */
@@ -42,13 +42,13 @@
   --skeleton-shine: rgb(255 255 255 / 0.55);
 
   /* Шрифти (змінні --font-playfair / --font-onest задає next/font у layout) */
-  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-onest), system-ui, sans-serif;
   --font-body: var(--font-onest), system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Форми */
-  --radius-lg: 1.75rem;
-  --radius-xl: 2rem;
-  --radius-2xl: 2.5rem;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-2xl: 24px;
   --radius-pill: 999px;
   --shadow-lg: 0 24px 48px -16px rgb(20 17 15 / 0.25);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -164,7 +164,7 @@ h4 {
   min-height: 48px;
   padding: 0 24px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
@@ -263,7 +263,7 @@ h4 {
 .section-title {
   margin-top: 12px;
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: 800;
   font-size: clamp(30px, 3.8vw, 46px);
   line-height: 1.08;
   letter-spacing: -0.01em;
@@ -271,9 +271,9 @@ h4 {
 }
 
 .section-title em {
-  font-style: italic;
-  font-weight: 500;
-  color: var(--tomato);
+  font-style: normal;
+  font-weight: 800;
+  color: inherit;
 }
 
 .section-lead {
@@ -308,4 +308,15 @@ h4 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* М’які переходи сторінок і спільного зображення товару. */
+::view-transition { pointer-events: none; }
+::view-transition-old(.page-exit) { animation: page-out 180ms ease-in both; }
+::view-transition-new(.page-enter) { animation: page-in 280ms cubic-bezier(.2, .7, .2, 1) both; }
+::view-transition-group(.product-morph) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }
