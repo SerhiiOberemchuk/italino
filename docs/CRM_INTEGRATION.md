@@ -303,21 +303,19 @@ CRM підписує вебхук заголовком `x-obriym-signature: sha2
 ## Чекліст підключення
 
 Серверне підключення реалізоване в `src/lib/crm/client.ts`, кеш товарів —
-`src/lib/crm/catalog.ts`. Головна читає тільки склад **ITALINO** через
-`warehouseId=OBRIYM_WAREHOUSE_ID`, з `status=active`,
-`storefrontVisibility=visible` та `sort=newest`. Якщо склад не задано, запит
-не виконується, щоб випадково не опублікувати весь каталог workspace.
+`src/lib/crm/catalog.ts`. Вітрина читає товари з усіх складів із `status=active`,
+`storefrontVisibility=visible` та `sort=newest`.
 
 | Що на сайті | Запит до CRM |
 | --- | --- |
 | Каталог, категорія, пошук, бренд, Sale, «Новинки» головної | `GET /models?perPage=24&page=N&minPrice=0` + `q`, `brandId`, `categoryId`&`includeSubcategories=true`, `onSale=true`, `sort` |
 | Обране | `GET /models?keys=a,b,c&perPage=<кількість ключів>` (без `perPage` CRM обріже до 24) |
 | Бренди (фільтр, блок на головній) | `GET /models?perPage=1&facets=true&minPrice=0` → `facets.brands`; логотипи — `GET /brands` |
-| Категорії (фільтр, плитки, sitemap) | `GET /categories?withProductCounts=true&warehouseId=` → лише `modelCount > 0` |
+| Категорії (фільтр, плитки, sitemap) | `GET /categories?withProductCounts=true` → лише `modelCount > 0` |
 | Товарний sitemap | `GET /models?perPage=100&page=N&minPrice=0` |
-| Sitemap артикулів | `GET /products?perPage=100&page=N&minPrice=0` з фільтром активних видимих товарів складу ITALINO; адреси `/product/sku/{sku}` |
+| Sitemap артикулів | `GET /products?perPage=100&page=N&minPrice=0` з фільтром активних видимих товарів; адреси `/product/sku/{sku}` |
 | Сторінка товару | `GET /products?productGroupId=` (лише варіанти однієї моделі), лише для ключа з набору `GET /models?perPage=100&page=N` |
-| Пряма сторінка SKU | `GET /products/sku/{sku}`; лише активний, видимий товар складу ITALINO. `/product/sku/{sku}` — однозначна адреса; `/product/{sku}` працює для старих публікацій, якщо цей сегмент не є ключем моделі. |
+| Пряма сторінка SKU | `GET /products/sku/{sku}`; лише активний, видимий товар. `/product/sku/{sku}` — однозначна адреса; `/product/{sku}` працює для старих публікацій, якщо цей сегмент не є ключем моделі. |
 | Кошик, checkout | `GET /products/sku/{sku}` |
 
 Футер нічого з CRM не читає. Картка `/models` віддає ціну, фото й SKU
@@ -334,7 +332,7 @@ CRM підписує вебхук заголовком `x-obriym-signature: sha2
 2. Створити категорії Italino в CRM і призначити їх імпортованим товарам
    (мапінг — [ASSORTMENT.md](ASSORTMENT.md)).
 3. Створити API token для джерела «Сайт Italino» зі scopes із таблиці.
-4. Заповнити `.env.local`: `OBRIYM_API_URL`, `OBRIYM_API_TOKEN`, `OBRIYM_WAREHOUSE_ID`.
+4. Заповнити `.env.local`: `OBRIYM_API_URL`, `OBRIYM_API_TOKEN`.
 5. Перевірити реальні товари та ціни на головній. Токен не записувати в `.env.example`.
 6. Перевірити на тестовому workspace: каталог → картка → checkout → замовлення
    в `/admin/orders` CRM.

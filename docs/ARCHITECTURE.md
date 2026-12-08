@@ -165,7 +165,7 @@ docs/                    документація
   `/product/sitemap/[id].xml` і артикули `/product/sku/sitemap/[id].xml`.
   Кількість файлів у індексі й `generateSitemaps` рахують ті самі функції. `robots.txt`
   посилається лише на індекс.
-- Категорії — `/categories?withProductCounts=true&warehouseId=`: лишаються ті,
+- Категорії — `/categories?withProductCounts=true`: лишаються ті,
   де є моделі складу. Лічильник CRM рахує й моделі без ціни, тому на плитках
   його не показуємо.
 - Бренди — фасет `/models?facets=true` (лише склад ITALINO, з кількістю моделей);
@@ -186,7 +186,6 @@ docs/                    документація
 | --- | --- | --- |
 | `OBRIYM_API_URL` | сервер | Базовий URL інстансу CRM, без `/api/v1` |
 | `OBRIYM_API_TOKEN` | сервер | Scoped Bearer token `obr_...` (див. CRM_INTEGRATION.md → Scopes) |
-| `OBRIYM_WAREHOUSE_ID` | сервер | Обов’язковий ID складу ITALINO; обмежує товари вітрини |
 | `NEXT_PUBLIC_SITE_URL` | клієнт+сервер | Канонічний URL сайту для metadata, OG, sitemap |
 | `CRM_WEBHOOK_SECRET` | сервер | (план) підпис webhook-ів CRM для `revalidateTag` |
 | `NEXT_PUBLIC_GOOGLE_ADS_ID` | клієнт | Тег Google Ads `AW-…`; вшивається під час `next build` |

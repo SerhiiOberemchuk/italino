@@ -29,12 +29,6 @@ const MAX_VARIANT_PAGES = 3;
 /** Сторінок у наборі ключів моделей — до 5 000 моделей (зараз ~1 400). */
 const MAX_KEY_PAGES = 50;
 
-function warehouseId(): string {
-  const value = process.env.OBRIYM_WAREHOUSE_ID?.trim();
-  if (!value) throw new CrmError("WAREHOUSE_NOT_CONFIGURED");
-  return value;
-}
-
 function validPagination(pagination: CrmPagination | undefined, page: number): pagination is CrmPagination {
   return Number.isInteger(pagination?.page)
     && Number.isInteger(pagination?.perPage)
@@ -44,10 +38,9 @@ function validPagination(pagination: CrmPagination | undefined, page: number): p
     && pagination!.total >= 0;
 }
 
-/** Вітрина показує лише активні й видимі товари складу ITALINO. */
+/** Вітрина показує активні й видимі товари CRM. */
 function storeFilter() {
   return {
-    warehouseId: warehouseId(),
     status: "active",
     storefrontVisibility: "visible",
   };
@@ -169,7 +162,7 @@ export async function getSitemapModels(page: number): Promise<SitemapModel[]> {
 
 export type SitemapSku = { sku: string; updatedAt: string };
 
-/** Окремі сторінки SKU беруться з того самого опублікованого складу, що й каталог. */
+/** Окремі сторінки SKU беруться з того самого опублікованого каталогу. */
 function sitemapSkuQuery() {
   return { ...shelfFilter(), perPage: SITEMAP_PAGE_SIZE };
 }
@@ -195,11 +188,9 @@ export async function getSitemapSkus(page: number): Promise<SitemapSku[]> {
   if (!Array.isArray(result?.data) || !validPagination(result.pagination, page)) {
     throw new CrmError("INVALID_PRODUCT_LIST");
   }
-  const expectedWarehouseId = warehouseId();
   return result.data
     .filter((product) => product.status === "active"
       && product.storefrontVisible !== false
-      && (product.warehouseId == null || product.warehouseId === expectedWarehouseId)
       && product.price !== null
       && typeof product.sku === "string"
       && validSku(product.sku))
@@ -214,7 +205,7 @@ function hasIdAndName(item: { id?: unknown; name?: unknown }): boolean {
 }
 
 /**
- * Категорії вітрини — лише ті, де є моделі складу ITALINO (лічильник CRM уже
+ * Категорії вітрини — лише ті, де є опубліковані моделі (лічильник CRM уже
  * враховує підкатегорії). Порядок відповіді CRM зберігається для навігації.
  */
 export async function getStoreCategories(): Promise<CrmCategory[]> {
@@ -224,7 +215,6 @@ export async function getStoreCategories(): Promise<CrmCategory[]> {
 
   const result = await crmGet<CrmCategoryList>("categories", {
     withProductCounts: "true",
-    warehouseId: warehouseId(),
   });
   if (!Array.isArray(result?.data)) throw new CrmError("INVALID_CATEGORY_LIST");
   return result.data
@@ -247,7 +237,7 @@ export type StoreBrand = {
 };
 
 /**
- * Бренди вітрини — фасет `/models`: лише склад ITALINO, з кількістю моделей.
+ * Бренди вітрини — фасет `/models` з кількістю опублікованих моделей.
  * `/brands` віддає бренди всього workspace, тож із нього беремо тільки логотипи.
  */
 export async function getStoreBrands(): Promise<StoreBrand[]> {
@@ -307,7 +297,6 @@ async function fetchProductVariants(key: string): Promise<CrmProduct[]> {
     const product = result?.data;
     return product
       && product.id === key
-      && product.warehouseId === warehouseId()
       && product.status === "active"
       && product.storefrontVisible !== false
       ? [product]
@@ -329,7 +318,6 @@ async function fetchProductBySku(sku: string): Promise<CrmProduct | null> {
     const product = result?.data;
     return product
       && product.sku === sku
-      && product.warehouseId === warehouseId()
       && product.status === "active"
       && product.storefrontVisible !== false
       ? product
@@ -354,7 +342,7 @@ export async function getLiveProductBySku(sku: string): Promise<CrmProduct | nul
 type StoreModelKeys = { keys: string[]; complete: boolean };
 
 /**
- * Ключі всіх моделей вітрини — той самий фільтр складу, що й у сторінки товару.
+ * Ключі всіх моделей вітрини — ті самі правила видимості, що й у сторінки товару.
  * ~14 запитів до CRM раз на 5 хвилин (або одразу після вебхука `catalog`).
  * `complete: false`, якщо моделей більше, ніж уміщує набір: тоді відсутність
  * ключа нічого не доводить.

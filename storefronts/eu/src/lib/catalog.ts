@@ -4,7 +4,7 @@ import type { Locale } from "./messages";
 
 type Translation = { locale: string; description: string | null; color: string | null };
 type CrmProduct = {
-  sku: string; warehouseId: string; status: string; storefrontVisible: boolean;
+  sku: string; status: string; storefrontVisible: boolean;
   prices: { currency: string; price: number }[];
   translations?: Translation[];
   images: { url: string }[];
@@ -44,10 +44,9 @@ export class CrmError extends Error {
 
 export async function productVariant(sku: string, locale: Locale, fresh = false): Promise<Variant | null> {
   const model = assortment.find((entry) => entry.skus.includes(sku));
-  const warehouse = process.env.OBRIYM_WAREHOUSE_ID?.trim();
-  if (!model || !warehouse) return null;
+  if (!model) return null;
   const { data } = await crm<{ data: CrmProduct }>(`products/sku/${encodeURIComponent(sku)}`, { fresh });
-  if (data.sku !== sku || data.warehouseId !== warehouse || data.status !== "active" || !data.storefrontVisible) return null;
+  if (data.sku !== sku || data.status !== "active" || !data.storefrontVisible) return null;
   const price = data.prices.find((entry) => entry.currency === "EUR")?.price;
   if (!price || !Number.isFinite(price) || price < 0.01) return null;
   const translation = data.translations?.find((entry) => entry.locale === locale);
