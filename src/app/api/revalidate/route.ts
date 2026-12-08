@@ -1,13 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { revalidatePath, revalidateTag } from "next/cache";
-import { pathsForCrmEvent, tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
+import { revalidateTag } from "next/cache";
+import { tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
 
 /**
- * Вебхук CRM: скидає кеш, коли в CRM змінилися товари (рішення власника
- * 2026-12-08, скасовує рішення 2026-10-11 не підключати вебхук). Перевірка
- * 2026-12-08 показала, що на Vercel ці виклики поки не скидають ні спільний кеш
- * даних, ні закешовані сторінки товарів, тож строки кешу лишаються короткими
- * (1–5 хвилин), а вебхук чекає, доки скидання запрацює.
+ * Вебхук CRM: скидає кеш, коли в CRM змінилися товари. Каталог кешується днями
+ * (рішення власника 2026-12-08, скасовує рішення 2026-10-11 не підключати вебхук),
+ * тож без вебхука зміни доходили б до сайту лише за добу.
  *
  * Два способи виклику POST /api/revalidate:
  * - вебхук Obriym CRM (події `product.*`, `catalog.changed`, `review.*`):
@@ -54,15 +52,13 @@ export async function POST(request: Request) {
     parsed = undefined;
   }
 
-  // { expire: 0 }: дані зникають одразу, і наступний відвідувач отримує свіжу
-  // сторінку. З "max" сторінка перебудовувалась зі старих даних, доки ті
-  // оновлювались у фоні, і нова ціна з’являлась лише через годину.
+  // { expire: 0 } — як радить документація Next для вебхуків: змінені дані
+  // зникають одразу, і наступний відвідувач бачить нову ціну. З "max" він ще
+  // бачив би стару, поки сторінка оновлюється у фоні.
   if (signature) {
     const crmTags = tagsForCrmEvent(parsed);
     for (const tag of crmTags) revalidateTag(tag, { expire: 0 });
-    const paths = pathsForCrmEvent(parsed);
-    for (const [path, type] of paths) revalidatePath(path, type);
-    return Response.json({ revalidated: crmTags, paths: paths.map(([path]) => path) });
+    return Response.json({ revalidated: crmTags });
   }
 
   const requested = (parsed as { tags?: unknown } | undefined)?.tags;
