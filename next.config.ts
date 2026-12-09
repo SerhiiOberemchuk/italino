@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    qualities: [75, 85],
     remotePatterns: [
       { protocol: "https", hostname: "media.on-gadget.com" },
       {
@@ -39,6 +40,21 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "w99cualo4tspebtl.public.blob.vercel-storage.com",
         pathname: "/workspaces/tbjcDiJpZCs065xbRAjUi0kiZBVS0d3O/brands/**",
+      },
+      {
+        protocol: "https",
+        hostname: "w99cualo4tspebtl.public.blob.vercel-storage.com",
+        pathname: "/workspaces/87k8ERXmZRALljGanJaAlNhYHRiBSpDp/products/**",
+      },
+      {
+        protocol: "https",
+        hostname: "w99cualo4tspebtl.public.blob.vercel-storage.com",
+        pathname: "/workspaces/87k8ERXmZRALljGanJaAlNhYHRiBSpDp/categories/**",
+      },
+      {
+        protocol: "https",
+        hostname: "w99cualo4tspebtl.public.blob.vercel-storage.com",
+        pathname: "/workspaces/87k8ERXmZRALljGanJaAlNhYHRiBSpDp/brands/**",
       },
     ],
   },

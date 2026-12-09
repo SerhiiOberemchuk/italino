@@ -5,10 +5,8 @@ vi.mock("@next/third-parties/google", () => ({ sendGAEvent }));
 
 const params = { transaction_id: "italino-1", value: 300, currency: "UAH" };
 
-async function loadAnalytics(id = "AW-1", label = "purchase-label") {
+async function loadAnalytics() {
   vi.resetModules();
-  vi.stubEnv("NEXT_PUBLIC_GOOGLE_ADS_ID", id);
-  vi.stubEnv("NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL", label);
   return import("@/lib/analytics");
 }
 
@@ -25,20 +23,14 @@ describe("Google Ads", () => {
     configureGoogleAds();
     trackAdsConversion(params);
     expect(sendGAEvent.mock.calls).toEqual([
-      ["config", "AW-1"],
-      ["event", "conversion", { send_to: "AW-1/purchase-label", ...params }],
+      ["config", "AW-18527541640"],
+      ["event", "conversion", { send_to: "AW-18527541640/x7c9CL_om7UdEIizz4JF", ...params }],
     ]);
   });
 
-  it("stays silent without gtag or without the build variables", async () => {
+  it("does not send a conversion before gtag is ready", async () => {
     const withoutGtag = await loadAnalytics();
     withoutGtag.trackAdsConversion(params);
-    vi.stubGlobal("gtag", vi.fn());
-    const withoutLabel = await loadAnalytics("AW-1", "");
-    withoutLabel.trackAdsConversion(params);
-    const withoutId = await loadAnalytics("", "purchase-label");
-    withoutId.configureGoogleAds();
-    withoutId.trackAdsConversion(params);
     expect(sendGAEvent).not.toHaveBeenCalled();
   });
 });

@@ -95,11 +95,17 @@
 .body {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-width: 0;
   gap: 4px;
   padding: 12px 4px 0;
 }
 
 .brand {
+  height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -108,6 +114,11 @@
 }
 
 .name {
+  height: 4.05em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.35;
@@ -121,7 +132,8 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 2px;
+  margin-top: 10px;
+  min-height: 24px;
 }
 
 .price strong {
@@ -140,9 +152,12 @@
 .meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 3px;
+  margin-top: 24px;
 }
+
+.colorRow { height: 16px; }
+.sizeRow { height: 22px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 
 .swatches {
   display: flex;
@@ -184,7 +199,8 @@
 
 .sizes {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  width: max-content;
   gap: 4px;
 }
 
@@ -204,6 +220,6 @@
 .body { padding: .4rem 0 0; }
 .name { font-weight: 700; font-size: 1.05rem; }
 .wish { top: .65rem; right: .65rem; border: 0; background: transparent; }
-@media (max-width: 760px) { .card { padding: .8rem .8rem 1rem; } .name { font-size: .95rem; } }
+@media (max-width: 760px) { .card { padding: .8rem .8rem 1rem; } .name { font-size: .95rem; height: 5.4em; -webkit-line-clamp: 4; } }
 
 .transitionImage { position: absolute; inset: 0; display: block; background: #f4f4f2; }

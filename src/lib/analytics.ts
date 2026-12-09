@@ -8,8 +8,7 @@ export const CLARITY_PROJECT_ID = "ylx61ogtjw";
 export const GA_MEASUREMENT_ID = "G-5PRGP4ZY51";
 
 /*
- * Тег Google Ads і мітка конверсії «Покупка». Next вшиває `NEXT_PUBLIC_*` під
- * час `next build`: без цих змінних у середовищі збірки реклама мовчки вимкнена.
+ * Публічні ідентифікатори тегу Google Ads і конверсії «Покупка».
  */
 const GOOGLE_ADS_ID = "AW-18527541640";
 const GOOGLE_ADS_PURCHASE_LABEL = "x7c9CL_om7UdEIizz4JF";

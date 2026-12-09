@@ -75,7 +75,7 @@ async function ProductSpecs({ variants }: { variants: Variants }) {
               const url = externalUrl(a.value);
               return (
                 <tr key={`${a.name}-${a.value}`}>
-                  <th>{a.name}</th>
+                  <th scope="row">{a.name}</th>
                   <td>
                     {url
                       ? <a href={url} target="_blank" rel="noreferrer">{attributeLinkLabel(a.name)}</a>
@@ -175,9 +175,9 @@ async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants:
 export function ProductPageContent({ variants, skuPage = false }: { variants: Variants; skuPage?: boolean | Promise<boolean> }) {
   return (
     <main className={`wrap ${styles.page}`}>
-      <nav className={styles.crumbs}>
-        <Link href="/">Головна</Link><span>/</span>
-        <Link href="/catalog">Каталог</Link><span>/</span>
+      <nav className={styles.crumbs} aria-label="Навігаційний шлях">
+        <Link href="/">Головна</Link><span aria-hidden="true">/</span>
+        <Link href="/catalog">Каталог</Link><span aria-hidden="true">/</span>
         <Suspense fallback={<Skeleton width="16em" />}>
           <ProductCrumb variants={variants} />
         </Suspense>

@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
     title: variantLabel ? `${product.name} — ${variantLabel}` : product.name,
     description: product.description?.slice(0, 155),
     alternates: { canonical: result.skuPage ? `/product/sku/${encodeURIComponent(slug)}` : `/product/${encodeURIComponent(slug)}` },
-    ...(result.skuPage && product.images[0]?.url ? { openGraph: { images: [product.images[0].url] } } : {}),
+    ...(product.images[0]?.url ? { openGraph: { type: "website", locale: "uk_UA", siteName: "Italino", images: [product.images[0].url] } } : {}),
   } : { title: "Товар" };
 }
 

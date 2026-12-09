@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ViewTransition } from "react";
 import Link from "next/link";
 import { HeartIcon } from "@/components/ui/icons";
+import { QuickAdd } from "@/components/catalog/quick-add";
 import { rememberProductPreview } from "@/components/catalog/product-transition-preview";
 import { productTransitionName } from "@/lib/catalog/transition-name";
 import { swatchColor } from "@/lib/catalog/colors";
@@ -56,9 +57,9 @@ export function ProductCard({ product }: { product: ProductCardModel }) {
       </button>
 
       <div className={styles.body}>
-        {product.brand ? <p className={styles.brand}>{product.brand}</p> : null}
+        <p className={styles.brand}>{product.brand || "\u00a0"}</p>
         <h3 className={styles.name}>
-          <Link href={product.href} onNavigate={() => rememberProductPreview(product.id, product.image)}>{product.name}</Link>
+          <Link href={product.href} title={product.name} onNavigate={() => rememberProductPreview(product.id, product.image)}>{product.name}</Link>
         </h3>
         <p className={styles.price}>
           {product.price !== null ? (
@@ -71,7 +72,7 @@ export function ProductCard({ product }: { product: ProductCardModel }) {
           ) : null}
         </p>
         <div className={styles.meta}>
-          {product.colors.length > 1 ? (
+          <div className={styles.colorRow}>{product.colors.length > 1 ? (
             <ul
               className={styles.swatches}
               aria-label={`Кольорів: ${product.colors.length}`}
@@ -87,15 +88,16 @@ export function ProductCard({ product }: { product: ProductCardModel }) {
                 <li className={styles.more}>+{extraColors}</li>
               ) : null}
             </ul>
-          ) : null}
-          {product.sizes.length ? (
+          ) : null}</div>
+          <div className={styles.sizeRow}>{product.sizes.length ? (
             <ul className={styles.sizes} aria-label="Розміри">
               {product.sizes.map((size) => (
                 <li key={size}>{size}</li>
               ))}
             </ul>
-          ) : null}
+          ) : null}</div>
         </div>
+        <QuickAdd product={product} />
       </div>
     </article>
   );

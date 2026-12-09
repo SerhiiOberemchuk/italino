@@ -43,7 +43,7 @@ export function CategoryTiles({ categories }: { categories: readonly HomeCategor
                   alt=""
                   fill
                   className={styles.img}
-                  sizes="(min-width: 768px) 25vw, 50vw"
+                  sizes="(max-width: 760px) 44vw, 200px"
                 />
               </span>
             ) : null}

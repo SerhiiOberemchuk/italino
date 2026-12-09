@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Header } from "@heroui/react/header";
 import { Label } from "@heroui/react/label";
 import { ListBox } from "@heroui/react/list-box";
@@ -43,6 +43,8 @@ function groupOptions<Value extends string>(items: MenuItem<Value>[]): MenuGroup
 export function CustomSelect<Value extends string>({ label, name, value, options, onValueChange }: CustomSelectProps<Value>) {
   const [open, setOpen] = useState(false);
   const listBoxRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   // ID пункту відокремлений від URL: різні CRM-категорії можуть мати однаковий slug.
   const items = options.map((option, index) => ({ ...option, id: option.id ?? `${name}-${index}` }));
   const groups = groupOptions(items);
@@ -50,6 +52,22 @@ export function CustomSelect<Value extends string>({ label, name, value, options
 
   // Cache Components ховають маршрут через Activity: не відновлюємо відкритий список.
   useLayoutEffect(() => () => setOpen(false), []);
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: PointerEvent) {
+      const target = event.target as Node;
+      if (triggerRef.current?.contains(target)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setOpen(false);
+        return;
+      }
+      if (!triggerRef.current?.contains(target) && !popoverRef.current?.contains(target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () => document.removeEventListener("pointerdown", dismissOutside, true);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -82,6 +100,7 @@ export function CustomSelect<Value extends string>({ label, name, value, options
   return (
     <Select
       className={styles.field}
+      aria-label={label}
       variant="secondary"
       fullWidth
       value={selected?.id ?? null}
@@ -95,12 +114,17 @@ export function CustomSelect<Value extends string>({ label, name, value, options
     >
       <Label className={styles.label}>{label}</Label>
       <input type="hidden" name={name} value={value} />
-      <Select.Trigger className={styles.trigger}>
+      <Select.Trigger
+        ref={triggerRef}
+        className={styles.trigger}
+      >
         <Select.Value className={styles.value}>{selected?.label}</Select.Value>
         <Select.Indicator className={styles.chevron} />
       </Select.Trigger>
       <Select.Popover
+        ref={popoverRef}
         className={styles.menu}
+        isNonModal
         placement="bottom start"
         offset={6}
         containerPadding={12}

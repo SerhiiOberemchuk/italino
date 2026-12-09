@@ -1,147 +1,79 @@
 .section {
-  padding-bottom: 64px;
-}
-
-@media (min-width: 1024px) {
-  .section {
-    padding-bottom: 96px;
-  }
+  padding-bottom: 48px;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 40px;
-}
-
-@media (min-width: 768px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  grid-auto-flow: column;
+  grid-auto-columns: 200px;
+  gap: 16px;
+  margin-top: 32px;
+  padding: 2px 2px 12px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: thin;
 }
 
 .tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #f4f4f2;
+  color: var(--ink);
+  scroll-snap-align: start;
+  transition: background-color 0.25s var(--ease);
+}
+
+.tile:hover { background: #ececea; }
+.tile:focus-visible { outline: 3px solid #4169ef; outline-offset: -3px; }
+
+.imgWrap {
   position: relative;
   display: block;
+  width: 100%;
+  aspect-ratio: 1.3;
   overflow: hidden;
-  aspect-ratio: 1 / 1;
-  border: 1px solid var(--ink-10);
-  border-radius: 16px;
-  transition: transform 0.25s var(--ease);
-}
-
-.tile:hover {
-  transform: translateY(-4px);
-}
-
-.tintLime {
-  background: #e9e8df;
-}
-
-.tintSky {
-  background: #e7e9e8;
-}
-
-.tintTomato {
-  background: #eee6df;
-}
-
-.tintMint {
-  background: #e6e9e2;
-}
-
-.tintSand {
-  background: #ebe5dd;
-}
-
-/* Packshot на білому тлі: multiply робить біле прозорим на кольоровій плитці */
-.imgWrap {
-  position: absolute;
-  inset: 6% 8% 30%;
 }
 
 .img {
-  object-fit: contain;
-  mix-blend-mode: multiply;
-  transition: transform 0.6s var(--ease);
+  object-fit: cover;
+  transition: transform 0.4s var(--ease);
 }
 
-.tile:hover .img {
-  transform: scale(1.06);
-}
+.tile:hover .img { transform: scale(1.04); }
 
 .label {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
+  flex: 1;
+  min-height: 76px;
+  padding: 14px;
 }
 
 .name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: rgb(255 250 244 / 0.96);
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.01em;
 }
 
-@media (min-width: 1280px) {
-  .name {
-    font-size: 15px;
-    padding: 11px 16px;
-  }
+.arrow { flex: none; width: 18px; height: 18px; }
+.arrow svg { width: 100%; height: 100%; }
+
+.tintLime, .tintSky, .tintTomato, .tintMint, .tintSand { background: #f4f4f2; }
+
+@media (max-width: 760px) {
+  .grid { grid-auto-columns: 44%; gap: 12px; margin-top: 24px; }
+  .label { min-height: 72px; padding: 12px; }
+  .name { font-size: 14px; }
 }
 
-.arrow {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--white);
-  transition:
-    background-color 0.2s var(--ease),
-    color 0.2s var(--ease),
-    transform 0.2s var(--ease);
+@media (prefers-reduced-motion: reduce) {
+  .tile, .img { transition: none; }
 }
-
-.arrow svg {
-  width: 17px;
-  height: 17px;
-}
-
-.tile:hover .arrow {
-  background: #a35c49;
-  color: var(--white);
-  transform: rotate(45deg);
-}
-
-/* Компактні категорії з нейтральними товарними поверхнями. */
-.grid { gap: 1rem; margin-top: 2rem; }
-.tile { aspect-ratio: 1.07; border: 0; border-radius: 18px; background: #f4f4f2; }
-.tile:hover { background: #ececea; }
-.imgWrap { inset: 5% 4% 24% 28%; }
-.label { align-items: flex-start; flex-direction: column; gap: .4rem; }
-.name { max-width: 9rem; padding: 0; background: transparent; font-family: var(--font-display); font-size: clamp(1.05rem, 1.45vw, 1.4rem); font-weight: 700; }
-.arrow { width: 22px; height: 22px; background: transparent; color: var(--ink); }
-.tile:hover .arrow { background: transparent; color: var(--ink); }
-
-/* Усі категорії залишаються доступними у горизонтальній стрічці. */
-.grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity; padding-bottom: 12px; scrollbar-width: thin; }
-.tile { scroll-snap-align: start; }
-@media (max-width: 760px) { .grid { grid-auto-columns: minmax(160px, 42%); gap: .7rem; } }
-.imgWrap { inset: 5% 5% 52% 35%; }

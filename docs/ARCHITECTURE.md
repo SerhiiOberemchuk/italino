@@ -188,8 +188,6 @@ docs/                    документація
 | `OBRIYM_API_TOKEN` | сервер | Scoped Bearer token `obr_...` (див. CRM_INTEGRATION.md → Scopes) |
 | `NEXT_PUBLIC_SITE_URL` | клієнт+сервер | Канонічний URL сайту для metadata, OG, sitemap |
 | `CRM_WEBHOOK_SECRET` | сервер | (план) підпис webhook-ів CRM для `revalidateTag` |
-| `NEXT_PUBLIC_GOOGLE_ADS_ID` | клієнт | Тег Google Ads `AW-…`; вшивається під час `next build` |
-| `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL` | клієнт | Мітка конверсії «Покупка»; вшивається під час `next build` |
 
 Шаблон — `.env.example`. Реальні значення — тільки в `.env.local` (в `.gitignore`).
 

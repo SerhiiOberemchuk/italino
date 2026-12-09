@@ -16,15 +16,27 @@ function reportCrmError(scope: string, error: unknown) {
   console.error(scope, error instanceof Error ? error.message : "Unknown error");
 }
 
-export default async function HomePage() {
+export default function HomePage() {
+  return (
+    <Suspense fallback={<main><Hero showcase={[]} modelCount={null} /></main>}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+async function HomeContent() {
   // Усі дані головної — з кешу CRM, тож сторінка пререндериться й оновлюється за cacheLife.
   // Товари головної — це перша сторінка каталогу (той самий запис кешу, що й /catalog),
   // а не окреме завантаження.
-  const [categoryResult, brandResult, catalogResult] = await Promise.allSettled([
-    getStoreCategories(),
-    getStoreBrands(),
-    getCatalogPage(catalogQuery()),
+  const load = () => Promise.allSettled([
+    getStoreCategories(), getStoreBrands(), getCatalogPage(catalogQuery()),
   ]);
+  let [categoryResult, brandResult, catalogResult] = await load();
+  if ([categoryResult, brandResult, catalogResult].some((result) => result.status === "rejected")) {
+    // Не зберігаємо порожню головну в статичній збірці, якщо CRM тимчасово недоступна.
+    await connection();
+    [categoryResult, brandResult, catalogResult] = await load();
+  }
   if (categoryResult.status === "rejected") reportCrmError("[CRM categories]", categoryResult.reason);
   if (brandResult.status === "rejected") reportCrmError("[CRM brands]", brandResult.reason);
   if (catalogResult.status === "rejected") reportCrmError("[CRM catalog]", catalogResult.reason);
@@ -67,3 +79,5 @@ export default async function HomePage() {
     </main>
   );
 }
+import { connection } from "next/server";
+import { Suspense } from "react";

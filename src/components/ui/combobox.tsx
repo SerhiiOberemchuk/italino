@@ -43,6 +43,7 @@ export function Combobox({ label, name, placeholder, options, selected, onSelect
   return (
     <ComboBox
       className={styles.field}
+      aria-label={label}
       name={name}
       value={selected?.value ?? null}
       onChange={(key) => {

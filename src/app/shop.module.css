@@ -9,7 +9,7 @@
 .catalogLayout { display: grid; gap: 32px; }
 /* Каталог: панель фільтрів. Скелетон фільтрів (.controlSkeleton) повторює геометрію полів. */
 .filters { height: fit-content; align-self: start; padding: 20px; border: 1px solid var(--ink-10); border-radius: var(--radius-lg); background: var(--white); scroll-margin-top: 96px; }
-.filtersForm { display: grid; gap: 14px; align-content: start; }
+.filtersForm { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 14px; align-content: start; }
 .filters label, .field { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
 /* Поля фільтрів — 16px: однаково з кастомним селектом і без автозбільшення на iOS. */
 .filters .input { min-height: 48px; border-radius: 12px; font-size: 16px; font-weight: 400; }

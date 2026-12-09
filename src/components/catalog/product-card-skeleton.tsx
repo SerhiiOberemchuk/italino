@@ -15,6 +15,7 @@ export function ProductCardSkeleton() {
       <span className={`${styles.wish} ${styles.wishSkeleton}`} />
 
       <div className={styles.body}>
+        <p className={styles.brand}>&nbsp;</p>
         <p className={styles.name}>
           <Skeleton width="92%" />
           <br />
@@ -23,13 +24,14 @@ export function ProductCardSkeleton() {
         <p className={styles.price}><strong><Skeleton width="4.5em" /></strong></p>
         {/* Кольори й розміри: висота ряду сітки — за найвищою карткою, а розміри є в багатьох. */}
         <div className={styles.meta}>
-          <div className={styles.swatches}>
+          <div className={styles.colorRow}><div className={styles.swatches}>
             {[0, 1, 2, 3].map((index) => <Skeleton key={index} variant="round" width={14} height={14} />)}
-          </div>
-          <div className={styles.sizes}>
+          </div></div>
+          <div className={styles.sizeRow}><div className={styles.sizes}>
             {[0, 1, 2].map((index) => <Skeleton key={index} variant="block" width={28} height={20} />)}
-          </div>
+          </div></div>
         </div>
+        <div style={{ marginTop: "auto", paddingTop: 28 }}><Skeleton variant="block" height={42} /></div>
       </div>
     </div>
   );
