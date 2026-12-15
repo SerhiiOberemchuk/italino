@@ -68,6 +68,7 @@ export async function POST(request: Request) {
   if (!tags.length) return Response.json({ error: "Невідомий тег." }, { status: 400 });
 
   for (const tag of tags) revalidateTag(tag, "max");
+  if (tags.includes("products") || tags.includes("catalog")) revalidateTag("product-all", "max");
 
   return Response.json({ revalidated: tags });
 }

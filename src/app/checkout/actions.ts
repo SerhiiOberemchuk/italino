@@ -4,14 +4,14 @@ import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import type { CartItem } from "@/lib/cart-item";
 import { sellableQuantity } from "@/lib/catalog/variants";
-import { getCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
+import { getLiveCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
 import { crmPost, CrmError } from "@/lib/crm/client";
 import { getEurUahRate } from "@/lib/crm/currency-rates";
 import { getOrCreatePaymentLink, getStoreOrderStatus } from "@/lib/crm/orders";
 import type { CrmOrderIntakeResponse, CrmProduct } from "@/lib/crm/types";
 import { parseAttributionInput } from "@/lib/attribution";
 import { clientKeyFromHeaders, allowRequest } from "@/lib/rate-limit";
-import { includeDeliveryInPrices, italyDeliveryEur, italyDeliveryUah } from "@/lib/shipping/italy";
+import { includeDeliveryInPrices, italyDeliveryCharge, italyDeliveryEur } from "@/lib/shipping/italy";
 import { shippingMethod } from "@/lib/shipping/methods";
 import { formatDispatchDate, nextDispatch } from "@/lib/shipping/schedule";
 import { storefrontUrl } from "@/lib/site-url";
@@ -27,7 +27,8 @@ export type CheckoutActionState = {
   paymentUrl?: string;
   paymentPending?: boolean;
   total?: number;
-  deliveryRate?: number;
+  deliveryRate?: number | null;
+  freeShippingFrom?: number | null;
 };
 
 type RequestedLine = {
@@ -256,7 +257,7 @@ export async function submitCheckout(
       };
     }
 
-    const [capabilities, eurRate] = await Promise.all([getCapabilities(), getEurUahRate()]);
+    const [capabilities, eurRate] = await Promise.all([getLiveCapabilities(), getEurUahRate()]);
     if (
       capabilities.cart.currency !== "UAH"
       || (capabilities.cart.minOrderAmount !== null && total < capabilities.cart.minOrderAmount)
@@ -275,17 +276,18 @@ export async function submitCheckout(
       return { status: "error", message: "Онлайн-оплата тимчасово недоступна. Спробуйте пізніше." };
     }
 
-    if (eurRate === null) {
+    const freeFrom = capabilities.cart.freeShippingThreshold;
+    const deliveryCost = italyDeliveryCharge(cartItems, total, eurRate, freeFrom);
+    if (deliveryCost === null) {
       const existing = await recoverCheckout(orderId);
       if (existing) return existing;
       return { status: "error", message: "Не вдалося розрахувати доставку. Спробуйте пізніше." };
     }
-    const deliveryCost = italyDeliveryUah(cartItems, eurRate);
     const quotedDelivery = text(formData.get("deliveryCost"), 30);
     if (!/^\d+$/.test(quotedDelivery) || Number(quotedDelivery) !== deliveryCost) {
       const existing = await recoverCheckout(orderId);
       if (existing) return existing;
-      return { status: "cart_changed", message: "Вартість доставки змінилася. Перевірте підсумок перед оплатою.", items: cartItems, total, deliveryRate: eurRate };
+      return { status: "cart_changed", message: "Вартість доставки змінилася. Перевірте підсумок перед оплатою.", items: cartItems, total, deliveryRate: eurRate, freeShippingFrom: freeFrom };
     }
 
     const cityRef = text(formData.get("cityRef"), 64);
@@ -327,7 +329,9 @@ export async function submitCheckout(
           "Замовлення сайту Italino.",
           `Найближча відправка: ${formatDispatchDate(nextDispatch())}.`,
           "Онлайн-оплата.",
-          `Доставка з Італії: ${italyDeliveryEur(cartItems)} EUR, курс ${eurRate} UAH/EUR, ${deliveryCost} UAH. ТТН за рахунок відправника.`,
+          deliveryCost === 0
+            ? `Безкоштовна доставка від ${freeFrom} UAH. ТТН за рахунок відправника.`
+            : `Доставка з Італії: ${italyDeliveryEur(cartItems)} EUR, курс ${eurRate} UAH/EUR, ${deliveryCost} UAH. ТТН за рахунок відправника.`,
         ].join(" "),
       });
     } catch (error) {

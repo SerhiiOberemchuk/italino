@@ -162,21 +162,9 @@ export async function getSitemapModels(page: number): Promise<SitemapModel[]> {
 
 export type SitemapSku = { sku: string; updatedAt: string };
 
-/** Окремі сторінки SKU беруться з того самого опублікованого каталогу. */
-function sitemapSkuQuery() {
-  return { ...shelfFilter(), perPage: SITEMAP_PAGE_SIZE };
-}
-
 export async function getSitemapSkuPageCount(): Promise<number> {
-  "use cache: remote";
-  cacheLife("days");
-  cacheTag("catalog", "products");
-
-  const result = await crmGet<CrmProductList>("products", { ...shelfFilter(), perPage: 1, page: 1 });
-  if (!Array.isArray(result?.data) || !validPagination(result.pagination, 1)) {
-    throw new CrmError("INVALID_PRODUCT_LIST");
-  }
-  return Math.max(1, Math.ceil(result.pagination.total / SITEMAP_PAGE_SIZE));
+  const { modelCount } = await getCatalogPage(catalogQuery());
+  return Math.max(1, Math.ceil(modelCount / SITEMAP_PAGE_SIZE));
 }
 
 export async function getSitemapSkus(page: number): Promise<SitemapSku[]> {
@@ -184,17 +172,17 @@ export async function getSitemapSkus(page: number): Promise<SitemapSku[]> {
   cacheLife("days");
   cacheTag("catalog", "products");
 
-  const result = await crmGet<CrmProductList>("products", { ...sitemapSkuQuery(), page });
-  if (!Array.isArray(result?.data) || !validPagination(result.pagination, page)) {
-    throw new CrmError("INVALID_PRODUCT_LIST");
-  }
-  return result.data
-    .filter((product) => product.status === "active"
-      && product.storefrontVisible !== false
-      && product.price !== null
-      && typeof product.sku === "string"
-      && validSku(product.sku))
-    .map((product) => ({ sku: product.sku as string, updatedAt: product.updatedAt }));
+  // CRM limits /products to offset 2000. Model pages include their variants
+  // in one request and remain accessible for the whole catalog.
+  const result = await fetchModels({ ...shelfFilter(), perPage: SITEMAP_PAGE_SIZE, sort: "newest", variants: "true" }, page);
+  return result.data.flatMap((model) => {
+    if (!Array.isArray(model.variants)) throw new CrmError("MODEL_VARIANTS_UNAVAILABLE");
+    return model.variants.filter((variant) => variant.status === "active"
+      && variant.storefrontVisible !== false
+      && Array.isArray(variant.prices) && variant.prices.length > 0
+      && typeof variant.sku === "string" && validSku(variant.sku))
+      .map((variant) => ({ sku: variant.sku as string, updatedAt: model.updatedAt }));
+  });
 }
 
 function hasIdAndName(item: { id?: unknown; name?: unknown }): boolean {
@@ -384,7 +372,7 @@ async function isStoreModelKey(key: string): Promise<boolean> {
 async function getCachedProductVariants(key: string): Promise<CrmProduct[]> {
   "use cache: remote";
   cacheLife("days");
-  cacheTag("catalog", "products", `product-${key.slice(0, 180)}`);
+  cacheTag("product-all", `product-${key.slice(0, 180)}`);
   return fetchProductVariants(key);
 }
 
@@ -398,6 +386,11 @@ export async function getCapabilities() {
   "use cache: remote";
   cacheLife("hours");
   cacheTag("capabilities");
+  return (await crmGet<CrmCapabilities>("capabilities")).data;
+}
+
+/** Re-read rules at order creation so a cached quote cannot override current CRM settings. */
+export async function getLiveCapabilities() {
   return (await crmGet<CrmCapabilities>("capabilities")).data;
 }
 

@@ -105,6 +105,7 @@ export type CrmModel = {
   sizes: string[];
   availability: "in_stock" | "on_order" | "preorder" | "out_of_stock" | "discontinued";
   variantCount: number;
+  variants?: { sku: string | null; status: string; storefrontVisible: boolean; prices: { price: number }[] }[];
   tags: string[];
   updatedAt: string;
 };

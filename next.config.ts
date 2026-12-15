@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    minimumCacheTTL: 2678400, // 31 days; a new image URL refreshes the cache.
     qualities: [75, 85],
     remotePatterns: [
       { protocol: "https", hostname: "media.on-gadget.com" },

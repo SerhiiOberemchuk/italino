@@ -35,7 +35,7 @@ export function merchantPolicies(siteUrl: URL) {
       "@type": "ShippingService",
       "@id": ids.shippingService,
       name: "Доставка Новою Поштою по Україні",
-      description: "Доставка з Італії: 1,50 €/кг, мінімум 7 €; доставку Новою поштою оплачує магазин.",
+      description: "Доставка з Італії: 1,50 €/кг, мінімум 7 €; від встановленої суми доставка безкоштовна. Нову пошту оплачує магазин.",
       fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
       shippingConditions: {
         "@type": "ShippingConditions",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitCheckout } from "@/app/checkout/actions";
-import { getCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
+import { getLiveCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
 import { crmPost, CrmError } from "@/lib/crm/client";
 import { getEurUahRate } from "@/lib/crm/currency-rates";
 import { getOrCreatePaymentLink, getStoreOrderStatus } from "@/lib/crm/orders";
@@ -9,7 +9,7 @@ import type { CrmProduct } from "@/lib/crm/types";
 vi.mock("next/headers", () => ({headers:vi.fn(async () => new Headers())}));
 vi.mock("next/cache", () => ({revalidateTag:vi.fn()}));
 vi.mock("@/lib/rate-limit", () => ({allowRequest:()=>true,clientKeyFromHeaders:()=>"test"}));
-vi.mock("@/lib/crm/catalog", () => ({getCapabilities:vi.fn(),getLiveProductBySku:vi.fn()}));
+vi.mock("@/lib/crm/catalog", () => ({getLiveCapabilities:vi.fn(),getLiveProductBySku:vi.fn()}));
 vi.mock("@/lib/crm/orders", () => ({getOrCreatePaymentLink:vi.fn(),getStoreOrderStatus:vi.fn()}));
 vi.mock("@/lib/crm/client", async (original) => ({...await original<typeof import("@/lib/crm/client")>(),crmPost:vi.fn()}));
 vi.mock("@/lib/crm/currency-rates", () => ({ getEurUahRate: vi.fn() }));
@@ -25,12 +25,33 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getEurUahRate).mockResolvedValue(50);
   vi.mocked(getLiveProductBySku).mockResolvedValue(product);
-  vi.mocked(getCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:null},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getCapabilities>>);
+  vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:null},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
   vi.stubEnv("SITE_URL", "https://italino.shop");
   vi.mocked(getStoreOrderStatus).mockResolvedValue({totalAmount:100} as unknown as Awaited<ReturnType<typeof getStoreOrderStatus>>);
   vi.mocked(getOrCreatePaymentLink).mockResolvedValue({checkoutUrl:"https://payments.example.com/recovered"} as Awaited<ReturnType<typeof getOrCreatePaymentLink>>);
 });
 describe("checkout server contract", () => {
+  it("charges nothing for delivery at the CRM threshold, even if the euro rate is unavailable", async () => {
+    vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:5000},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
+    vi.mocked(getLiveProductBySku).mockResolvedValue({...product, price:5000});
+    vi.mocked(getEurUahRate).mockResolvedValue(null);
+    vi.mocked(crmPost).mockImplementation(async (path: string) => path === "orders" ? {data:{externalId:`italino-${id}`,deduplicated:false}} : {data:{checkoutUrl:"https://payments.example.com/new"}});
+    const data = checkoutData();
+    data.set("items", JSON.stringify([{sku:"SKU-1",quantity:1,price:5000,currency:"UAH"}]));
+    data.set("deliveryCost", "0");
+    const result = await submitCheckout({status:"idle"}, data);
+    const body = vi.mocked(crmPost).mock.calls.find(([path])=>path === "orders")![1] as { items: {unitPrice:number}[]; delivery:{shippingPayer:string} };
+    expect(result).toMatchObject({status:"success",total:5000});
+    expect(body.items[0].unitPrice).toBe(5000);
+    expect(body.delivery.shippingPayer).toBe("shop");
+  });
+  it("asks for review when CRM changes the free-shipping threshold", async () => {
+    vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:100},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
+    vi.mocked(getStoreOrderStatus).mockRejectedValueOnce(new CrmError("HTTP_404",404));
+    const result = await submitCheckout({status:"idle"},checkoutData());
+    expect(result).toMatchObject({status:"cart_changed",freeShippingFrom:100});
+    expect(crmPost).not.toHaveBeenCalled();
+  });
   it("includes delivery in the product price and assigns the carrier to the shop", async () => {
     vi.mocked(crmPost).mockImplementation(async (path: string) => path === "orders" ? {data:{externalId:`italino-${id}`,deduplicated:false}} : {data:{checkoutUrl:"https://payments.example.com/new"}});
     const result = await submitCheckout({status:"idle"}, checkoutData());

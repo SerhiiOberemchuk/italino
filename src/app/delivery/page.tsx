@@ -3,11 +3,14 @@ import Link from "next/link";
 import { CutoffCountdown, NextDispatchDate } from "@/components/home/dispatch-clock";
 import { CardMarks } from "@/components/ui/payment-marks";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
+import { getFreeShippingThreshold } from "@/lib/crm/catalog";
+import { formatThreshold } from "@/lib/shipping/free-shipping";
 import styles from "../shop.module.css";
 
 export const metadata: Metadata = { title: "Доставка та оплата" };
 
 export default async function Page() {
+  const freeFrom = await getFreeShippingThreshold();
   return (
     <main className={`wrap ${styles.page}`}>
       <div className={styles.hero}>
@@ -45,6 +48,7 @@ export default async function Page() {
               Доставка з Італії коштує 1,50 € за кілограм, мінімум 7 € за замовлення. Сума в гривнях
               за курсом магазину показується окремо в кошику й оплачується разом із товарами.
               Якщо вага хоча б одного товару не вказана, застосовується мінімальна вартість 7 €.
+              {freeFrom !== null ? ` Від ${formatThreshold(freeFrom)} вартості товарів доставка повністю безкоштовна.` : ""}
               Доставку Новою поштою оплачуємо ми.
               Строки орієнтовні й залежать від митного оформлення та роботи перевізника.
             </p>

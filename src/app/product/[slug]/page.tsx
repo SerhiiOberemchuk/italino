@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ProductPageContent } from "@/components/catalog/product-page-content";
 import { getProductVariants, getStoreProductBySku } from "@/lib/crm/catalog";
 import { metaDescription } from "@/lib/seo/description";
@@ -35,12 +36,16 @@ async function loadProduct(params: PageProps<"/product/[slug]">["params"]): Prom
   return result;
 }
 
-export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
-  const product = loadProduct(params);
+async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "params">) {
+  const product = await loadProduct(params);
   return (
     <ProductPageContent
-      variants={product.then((result) => result.variants)}
-      skuPage={product.then((result) => result.skuPage)}
+      variants={Promise.resolve(product.variants)}
+      skuPage={product.skuPage}
     />
   );
+}
+
+export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
+  return <Suspense fallback={<main aria-busy="true">Завантажуємо товар…</main>}><ProductContent params={params} /></Suspense>;
 }

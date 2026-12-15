@@ -19,7 +19,8 @@ import type { CrmCapabilityMethod } from "@/lib/crm/types";
 import { SHIPPING_METHODS } from "@/lib/shipping/methods";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
 import { ROZETKAPAY_PAYMENT_KEY } from "@/lib/store";
-import { italyDeliveryUah } from "@/lib/shipping/italy";
+import { italyDeliveryCharge } from "@/lib/shipping/italy";
+import { amountToFreeShipping } from "@/lib/shipping/free-shipping";
 import type { CartItem } from "@/lib/cart-item";
 import { trackEvent } from "@/lib/analytics";
 import { serializeStoredAttribution } from "@/lib/attribution";
@@ -77,17 +78,19 @@ function PaymentOptionsSkeleton() {
 
 type SummaryProps = CapabilitiesProps & { total: number; hydrated: boolean };
 
-function DeliveryCost({ capabilities, total, hydrated, items, updatedRate }: SummaryProps & { items: CartItem[]; updatedRate?: number }) {
-  const { eurRate } = use(capabilities);
-  const rate = updatedRate ?? eurRate;
-  const delivery = rate === null ? null : italyDeliveryUah(items, rate);
+function DeliveryCost({ capabilities, total, hydrated, items, updatedRate, updatedFreeFrom }: SummaryProps & { items: CartItem[]; updatedRate?: number | null; updatedFreeFrom?: number | null }) {
+  const { eurRate, freeShippingFrom } = use(capabilities);
+  const rate = updatedRate === undefined ? eurRate : updatedRate;
+  const freeFrom = updatedFreeFrom === undefined ? freeShippingFrom : updatedFreeFrom;
+  const delivery = italyDeliveryCharge(items, total, rate, freeFrom);
   return (
     <>
       <div className={styles.summaryRow}>
         <span>Доставка з Італії</span>
-        {!hydrated ? <span><Skeleton width="7em" /></span> : <strong>{delivery === null ? "Тимчасово недоступна" : formatPrice(delivery, "UAH")}</strong>}
+        {!hydrated ? <span><Skeleton width="7em" /></span> : <strong>{delivery === null ? "Тимчасово недоступна" : delivery === 0 ? "Безкоштовно" : formatPrice(delivery, "UAH")}</strong>}
       </div>
-      <p className={styles.lineMeta}>1,50 €/кг, мінімум 7 €. Доставка Новою поштою за рахунок магазину.</p>
+      {hydrated && freeFrom !== null && total < freeFrom ? <p className={styles.lineMeta}>Ще {formatPrice(amountToFreeShipping(total, freeFrom), "UAH")} у товарах — і доставка буде безкоштовною.</p> : null}
+      <p className={styles.lineMeta}>{delivery === 0 ? "Доставку з Італії та Новою поштою оплачує магазин." : "1,50 €/кг, мінімум 7 €. Доставка Новою поштою за рахунок магазину."}</p>
       <input type="hidden" name="deliveryCost" value={delivery ?? ""} />
       <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
         <span>До сплати</span><strong>{!hydrated ? <Skeleton width="4.5em" /> : delivery === null ? "—" : formatPrice(total + delivery, "UAH")}</strong>
@@ -102,13 +105,16 @@ function MinimumNotice({ capabilities, total, hydrated }: SummaryProps) {
   return <p className={styles.error}>Мінімальна сума — {formatPrice(minOrderAmount, "UAH")}</p>;
 }
 
-function SubmitButton({ capabilities, total, hydrated, pending, updatedRate }: SummaryProps & { pending: boolean; updatedRate?: number }) {
-  const { payments, minOrderAmount, eurRate } = use(capabilities);
+function SubmitButton({ capabilities, total, hydrated, pending, updatedRate, updatedFreeFrom }: SummaryProps & { pending: boolean; updatedRate?: number | null; updatedFreeFrom?: number | null }) {
+  const { payments, minOrderAmount, eurRate, freeShippingFrom } = use(capabilities);
+  const rate = updatedRate === undefined ? eurRate : updatedRate;
+  const freeFrom = updatedFreeFrom === undefined ? freeShippingFrom : updatedFreeFrom;
+  const deliveryAvailable = rate !== null || (freeFrom !== null && total >= freeFrom);
   const belowMinimum = minOrderAmount !== null && total < minOrderAmount;
   return (
     <>
-      {(updatedRate ?? eurRate) === null ? <p className={styles.error}>Оформлення доставки тимчасово недоступне. Спробуйте пізніше.</p> : null}
-      <button className={styles.primary} disabled={!hydrated || pending || !hasOnlinePayment(payments) || belowMinimum || (updatedRate ?? eurRate) === null}>
+      {!deliveryAvailable ? <p className={styles.error}>Оформлення доставки тимчасово недоступне. Спробуйте пізніше.</p> : null}
+      <button className={styles.primary} disabled={!hydrated || pending || !hasOnlinePayment(payments) || belowMinimum || !deliveryAvailable}>
         {pending ? "Створюємо…" : "Перейти до оплати"}
       </button>
     </>
@@ -256,7 +262,7 @@ export function CheckoutForm({ capabilities }: Props) {
             <span>Доставка Новою Поштою</span><span><Skeleton width="7em" /></span>
           </div>
         )}>
-          <DeliveryCost capabilities={capabilities} total={total} hydrated={hydrated} items={items} updatedRate={state.deliveryRate} />
+          <DeliveryCost capabilities={capabilities} total={total} hydrated={hydrated} items={items} updatedRate={state.deliveryRate} updatedFreeFrom={state.freeShippingFrom} />
         </Suspense>
         <div className={styles.summaryRow}>
           <span>Відправка з Мілана</span>
@@ -285,7 +291,7 @@ export function CheckoutForm({ capabilities }: Props) {
           <FieldError className={styles.fieldError} />
         </Checkbox>
         <Suspense fallback={<button className={styles.primary} disabled>Перейти до оплати</button>}>
-          <SubmitButton capabilities={capabilities} total={total} hydrated={hydrated} pending={pending} updatedRate={state.deliveryRate} />
+          <SubmitButton capabilities={capabilities} total={total} hydrated={hydrated} pending={pending} updatedRate={state.deliveryRate} updatedFreeFrom={state.freeShippingFrom} />
         </Suspense>
         <p className={styles.lineMeta}>Після створення замовлення відкриється захищена платіжна сторінка RozetkaPay.</p>
       </aside>

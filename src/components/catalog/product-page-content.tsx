@@ -5,6 +5,8 @@ import { ProductGallery, ProductGallerySkeleton } from "@/components/catalog/pro
 import { VariantSelectionProvider } from "@/components/catalog/variant-selection";
 import { galleryFor, isPurchasable, variantAxes } from "@/lib/catalog/variants";
 import type { CrmProduct } from "@/lib/crm/types";
+import { getFreeShippingThreshold } from "@/lib/crm/catalog";
+import { formatThreshold } from "@/lib/shipping/free-shipping";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
 import { NextDispatchDate } from "@/components/home/dispatch-clock";
 import {
@@ -89,8 +91,9 @@ async function ProductSpecs({ variants }: { variants: Variants }) {
   );
 }
 
-function FreeShippingNote() {
-  return <><br />Доставка з Італії: 1,50 €/кг, мінімум 7 €. Нову пошту оплачуємо ми.</>;
+async function FreeShippingNote() {
+  const freeFrom = await getFreeShippingThreshold();
+  return <><br />Доставка з Італії: 1,50 €/кг, мінімум 7 €. {freeFrom !== null ? `Від ${formatThreshold(freeFrom)} у товарах доставка безкоштовна. ` : ""}Нову пошту оплачуємо ми.</>;
 }
 
 async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants: Variants; skuPage: boolean | Promise<boolean> }) {

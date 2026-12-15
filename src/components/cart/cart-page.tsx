@@ -9,7 +9,8 @@ import { QuantityField } from "./quantity-field";
 import { useCartStore } from "@/lib/cart";
 import { LOW_STOCK_THRESHOLD } from "@/lib/catalog/variants";
 import { formatExactPrice as formatPrice } from "@/lib/format";
-import { italyDeliveryUah } from "@/lib/shipping/italy";
+import { italyDeliveryCharge } from "@/lib/shipping/italy";
+import { amountToFreeShipping } from "@/lib/shipping/free-shipping";
 import styles from "@/app/shop.module.css";
 
 /**
@@ -46,14 +47,14 @@ function CartSkeleton() {
   );
 }
 
-export function CartPage({ eurRate }: { eurRate: number | null }) {
+export function CartPage({ eurRate, freeShippingFrom }: { eurRate: number | null; freeShippingFrom: number | null }) {
   const hydrated = useCartStore((state) => state.hydrated);
   const items = useCartStore((state) => state.items);
   const setItems = useCartStore((state) => state.setItems);
   const setQuantity = useCartStore((state) => state.setQuantity);
   const [validationMessage, setValidationMessage] = useState("");
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const delivery = eurRate === null ? null : italyDeliveryUah(items, eurRate);
+  const delivery = italyDeliveryCharge(items, total, eurRate, freeShippingFrom);
 
   /*
    * Звірка цін і залишків один раз після регідрації. Поточні рядки читаємо
@@ -134,9 +135,10 @@ export function CartPage({ eurRate }: { eurRate: number | null }) {
         <div className={styles.summaryRow}><span>Товари</span><strong>{formatPrice(total, "UAH")}</strong></div>
         <div className={styles.summaryRow}>
           <span>Доставка з Італії</span>
-          <strong>{delivery === null ? "Тимчасово недоступна" : formatPrice(delivery, "UAH")}</strong>
+          <strong>{delivery === null ? "Тимчасово недоступна" : delivery === 0 ? "Безкоштовно" : formatPrice(delivery, "UAH")}</strong>
         </div>
-        <p className={styles.lineMeta}>1,50 €/кг, мінімум 7 €. Доставка Новою поштою оплачена магазином.</p>
+        {freeShippingFrom !== null && total < freeShippingFrom ? <p className={styles.lineMeta}>Ще {formatPrice(amountToFreeShipping(total, freeShippingFrom), "UAH")} у товарах — і доставка буде безкоштовною.</p> : null}
+        <p className={styles.lineMeta}>{delivery === 0 ? "Доставку з Італії та Новою поштою оплачує магазин." : "1,50 €/кг, мінімум 7 €. Доставка Новою поштою оплачена магазином."}</p>
         <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
           <span>Разом</span><strong>{delivery === null ? "—" : formatPrice(total + delivery, "UAH")}</strong>
         </div>

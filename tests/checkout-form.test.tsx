@@ -34,3 +34,11 @@ it("submits the existing contact, consent, address and retry fields through Hero
   expect(JSON.parse(String(data.get("items")))).toEqual([{sku:"SKU-1",quantity:1,price:100,currency:"UAH"}]);
   expect((screen.getByRole("textbox",{name:"Ім’я"}) as HTMLInputElement).value).toBe("Олена");
 });
+
+it("shows free delivery at the threshold even if the exchange rate is unavailable", async () => {
+  useCartStore.setState({hydrated:true,items:[{productId:"product",sku:"SKU-1",name:"Товар",price:5000,currency:"UAH",quantity:1,image:null,color:null,size:null,maxQuantity:5}]});
+  const capabilities = Promise.resolve({payments:[{key:"rozetkapay",label:"Картка",paymentLink:true,kind:"adapter" as const,status:"active" as const}],minOrderAmount:500,freeShippingFrom:5000,eurRate:null});
+  await act(async () => {render(<Suspense fallback="Завантаження"><CheckoutForm capabilities={capabilities} /></Suspense>);});
+  expect(await screen.findByText("Безкоштовно")).toBeTruthy();
+  expect((screen.getByRole("button",{name:"Перейти до оплати"}) as HTMLButtonElement).disabled).toBe(false);
+});

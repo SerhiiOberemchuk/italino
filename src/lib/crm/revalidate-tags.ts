@@ -16,7 +16,7 @@ const CATALOG_EVENTS = new Set([
 ]);
 
 /** Чи подія каталогу і які моделі вона називає. */
-function crmEventScope(body: unknown): { keys: string[] } | null {
+function crmEventScope(body: unknown): { keys: string[]; complete: boolean } | null {
   if (!body || typeof body !== "object") return null;
   const { event, data } = body as { event?: unknown; data?: Record<string, unknown> };
   if (typeof event !== "string" || !CATALOG_EVENTS.has(event)) return null;
@@ -25,12 +25,12 @@ function crmEventScope(body: unknown): { keys: string[] } | null {
   if (Array.isArray(data?.modelKeys) && data.truncated !== true) {
     for (const key of data.modelKeys) if (typeof key === "string") keys.add(key);
   }
-  return { keys: [...keys] };
+  return { keys: [...keys], complete: data?.truncated !== true && keys.size > 0 };
 }
 
 export function tagsForCrmEvent(body: unknown): string[] {
   const scope = crmEventScope(body);
   if (!scope) return [];
-  return ["catalog", "products", ...scope.keys.map((key) => `product-${key.slice(0, 180)}`)];
+  return ["catalog", "products", ...(scope.complete ? scope.keys.map((key) => `product-${key.slice(0, 180)}`) : ["product-all"])];
 }
 

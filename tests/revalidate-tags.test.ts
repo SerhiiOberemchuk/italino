@@ -16,14 +16,15 @@ describe("tagsForCrmEvent", () => {
     ).toEqual(["catalog", "products", "product-A", "product-B"]);
   });
 
-  it("drops only the catalog when the change names no models or was truncated", () => {
+  it("drops all model entries when the change names no models or was truncated", () => {
     expect(tagsForCrmEvent({ event: "catalog.changed", data: { productCount: 3 } })).toEqual([
       "catalog",
       "products",
+      "product-all",
     ]);
     expect(
       tagsForCrmEvent({ event: "catalog.changed", data: { modelKeys: ["A"], truncated: true } }),
-    ).toEqual(["catalog", "products"]);
+    ).toEqual(["catalog", "products", "product-all"]);
   });
 
   it("ignores events the store does not cache", () => {

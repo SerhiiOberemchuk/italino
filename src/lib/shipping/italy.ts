@@ -20,6 +20,18 @@ export function italyDeliveryUah(lines: { weight?: ShippingWeight; quantity: num
   return Math.round(italyDeliveryEur(lines) * rate);
 }
 
+/** The threshold applies to merchandise before adding delivery. */
+export function italyDeliveryCharge(
+  lines: { weight?: ShippingWeight; quantity: number }[],
+  merchandiseTotal: number,
+  rate: number | null,
+  freeFrom: number | null,
+): number | null {
+  if (!lines.length) return 0;
+  if (freeFrom !== null && merchandiseTotal >= freeFrom) return 0;
+  return rate === null ? null : italyDeliveryUah(lines, rate);
+}
+
 /** Spread whole kopecks equally per unit, preserving the total without a service line. */
 export function includeDeliveryInPrices(
   items: { name: string; sku: string; price: number; quantity: number }[],

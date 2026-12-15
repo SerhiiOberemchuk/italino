@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { includeDeliveryInPrices, italyDeliveryEur } from "@/lib/shipping/italy";
+import { includeDeliveryInPrices, italyDeliveryCharge, italyDeliveryEur } from "@/lib/shipping/italy";
 
 describe("Italy delivery", () => {
+  it("waives all delivery at the inclusive merchandise threshold", () => {
+    const items = [{ weight: { value: 8, unit: "kg" }, quantity: 1 }];
+    expect(italyDeliveryCharge(items, 4999.99, 50, 5000)).toBe(600);
+    expect(italyDeliveryCharge(items, 5000, 50, 5000)).toBe(0);
+    expect(italyDeliveryCharge(items, 5000, null, 5000)).toBe(0);
+    expect(italyDeliveryCharge(items, 4999, null, 5000)).toBeNull();
+    expect(italyDeliveryCharge(items, 9999, 50, null)).toBe(600);
+  });
   it("charges the minimum for a small order and nothing for an empty cart", () => {
     expect(italyDeliveryEur([])).toBe(0);
     expect(italyDeliveryEur([{ weight: { value: 1, unit: "kg" }, quantity: 1 }])).toBe(7);
