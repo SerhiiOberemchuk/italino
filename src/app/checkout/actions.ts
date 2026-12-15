@@ -6,11 +6,12 @@ import type { CartItem } from "@/lib/cart-item";
 import { sellableQuantity } from "@/lib/catalog/variants";
 import { getCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
 import { crmPost, CrmError } from "@/lib/crm/client";
+import { getEurUahRate } from "@/lib/crm/currency-rates";
 import { getOrCreatePaymentLink, getStoreOrderStatus } from "@/lib/crm/orders";
 import type { CrmOrderIntakeResponse, CrmProduct } from "@/lib/crm/types";
 import { parseAttributionInput } from "@/lib/attribution";
 import { clientKeyFromHeaders, allowRequest } from "@/lib/rate-limit";
-import { qualifiesForFreeShipping, formatThreshold } from "@/lib/shipping/free-shipping";
+import { includeDeliveryInPrices, italyDeliveryEur, italyDeliveryUah } from "@/lib/shipping/italy";
 import { shippingMethod } from "@/lib/shipping/methods";
 import { formatDispatchDate, nextDispatch } from "@/lib/shipping/schedule";
 import { storefrontUrl } from "@/lib/site-url";
@@ -26,6 +27,7 @@ export type CheckoutActionState = {
   paymentUrl?: string;
   paymentPending?: boolean;
   total?: number;
+  deliveryRate?: number;
 };
 
 type RequestedLine = {
@@ -90,6 +92,7 @@ function currentCartItem(product: CrmProduct, quantity: number): CartItem {
     quantity,
     href: `/product/${encodeURIComponent(key)}?sku=${encodeURIComponent(product.sku ?? "")}`,
     maxQuantity: sellableQuantity(product),
+    weight: product.weight ?? null,
   };
 }
 
@@ -253,7 +256,7 @@ export async function submitCheckout(
       };
     }
 
-    const capabilities = await getCapabilities();
+    const [capabilities, eurRate] = await Promise.all([getCapabilities(), getEurUahRate()]);
     if (
       capabilities.cart.currency !== "UAH"
       || (capabilities.cart.minOrderAmount !== null && total < capabilities.cart.minOrderAmount)
@@ -272,17 +275,26 @@ export async function submitCheckout(
       return { status: "error", message: "Онлайн-оплата тимчасово недоступна. Спробуйте пізніше." };
     }
 
+    if (eurRate === null) {
+      const existing = await recoverCheckout(orderId);
+      if (existing) return existing;
+      return { status: "error", message: "Не вдалося розрахувати доставку. Спробуйте пізніше." };
+    }
+    const deliveryCost = italyDeliveryUah(cartItems, eurRate);
+    const quotedDelivery = text(formData.get("deliveryCost"), 30);
+    if (!/^\d+$/.test(quotedDelivery) || Number(quotedDelivery) !== deliveryCost) {
+      const existing = await recoverCheckout(orderId);
+      if (existing) return existing;
+      return { status: "cart_changed", message: "Вартість доставки змінилася. Перевірте підсумок перед оплатою.", items: cartItems, total, deliveryRate: eurRate };
+    }
+
     const cityRef = text(formData.get("cityRef"), 64);
     const branchRef = text(formData.get("branchRef"), 64);
     const refs = NP_REF.test(cityRef) && NP_REF.test(branchRef) ? { cityRef, branchRef } : {};
-    const freeFrom = capabilities.cart.freeShippingThreshold;
-    const lines = cartItems.map((item) => ({
-      productName: item.name,
-      sku: item.sku,
-      quantity: item.quantity,
-      unitPrice: item.price,
-      discount: 0,
-    }));
+    const lines = includeDeliveryInPrices(cartItems, deliveryCost);
+    if (lines.length > 100) {
+      return { status: "error", message: "У кошику забагато різних позицій для розрахунку доставки. Оформіть два замовлення." };
+    }
 
     // Блок лише коли є що сказати: порожні поля CRM колись відхиляла, а мітка не варта замовлення.
     const attribution = parseAttributionInput(text(formData.get("attribution"), 8_000));
@@ -308,15 +320,14 @@ export async function submitCheckout(
           branch,
           ...refs,
           cod: false,
+          shippingPayer: "shop",
           comment: text(formData.get("comment"), 1000) || undefined,
         },
         notes: [
           "Замовлення сайту Italino.",
           `Найближча відправка: ${formatDispatchDate(nextDispatch())}.`,
           "Онлайн-оплата.",
-          ...(freeFrom !== null && qualifiesForFreeShipping(total, freeFrom)
-            ? [`БЕЗКОШТОВНА ДОСТАВКА (від ${formatThreshold(freeFrom)}): ТТН оформити за рахунок відправника.`]
-            : []),
+          `Доставка з Італії: ${italyDeliveryEur(cartItems)} EUR, курс ${eurRate} UAH/EUR, ${deliveryCost} UAH. ТТН за рахунок відправника.`,
         ].join(" "),
       });
     } catch (error) {
@@ -371,7 +382,7 @@ export async function submitCheckout(
       orderId: order.data.externalId,
       paymentUrl,
       paymentPending,
-      total,
+      total: total + deliveryCost,
     };
   } catch (error) {
     console.error("[Checkout]", error instanceof CrmError

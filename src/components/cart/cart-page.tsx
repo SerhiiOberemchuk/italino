@@ -8,8 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QuantityField } from "./quantity-field";
 import { useCartStore } from "@/lib/cart";
 import { LOW_STOCK_THRESHOLD } from "@/lib/catalog/variants";
-import { formatPrice } from "@/lib/format";
-import { amountToFreeShipping, qualifiesForFreeShipping } from "@/lib/shipping/free-shipping";
+import { formatExactPrice as formatPrice } from "@/lib/format";
+import { italyDeliveryUah } from "@/lib/shipping/italy";
 import styles from "@/app/shop.module.css";
 
 /**
@@ -46,15 +46,14 @@ function CartSkeleton() {
   );
 }
 
-/** `freeShippingFrom` — поріг безкоштовної доставки з CRM; `null` — не задано. */
-export function CartPage({ freeShippingFrom }: { freeShippingFrom: number | null }) {
+export function CartPage({ eurRate }: { eurRate: number | null }) {
   const hydrated = useCartStore((state) => state.hydrated);
   const items = useCartStore((state) => state.items);
   const setItems = useCartStore((state) => state.setItems);
   const setQuantity = useCartStore((state) => state.setQuantity);
   const [validationMessage, setValidationMessage] = useState("");
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const freeShipping = qualifiesForFreeShipping(total, freeShippingFrom);
+  const delivery = eurRate === null ? null : italyDeliveryUah(items, eurRate);
 
   /*
    * Звірка цін і залишків один раз після регідрації. Поточні рядки читаємо
@@ -134,16 +133,12 @@ export function CartPage({ freeShippingFrom }: { freeShippingFrom: number | null
         <h2>Ваше замовлення</h2>
         <div className={styles.summaryRow}><span>Товари</span><strong>{formatPrice(total, "UAH")}</strong></div>
         <div className={styles.summaryRow}>
-          <span>Доставка Новою Поштою</span>
-          {freeShipping ? <strong>безкоштовно</strong> : <span>за тарифами перевізника</span>}
+          <span>Доставка з Італії</span>
+          <strong>{delivery === null ? "Тимчасово недоступна" : formatPrice(delivery, "UAH")}</strong>
         </div>
-        {freeShippingFrom !== null && !freeShipping ? (
-          <p className={styles.lineMeta}>
-            Ще {formatPrice(amountToFreeShipping(total, freeShippingFrom), "UAH")} — і доставка буде безкоштовною.
-          </p>
-        ) : null}
+        <p className={styles.lineMeta}>1,50 €/кг, мінімум 7 €. Доставка Новою поштою оплачена магазином.</p>
         <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-          <span>Разом</span><strong>{formatPrice(total, "UAH")}</strong>
+          <span>Разом</span><strong>{delivery === null ? "—" : formatPrice(total + delivery, "UAH")}</strong>
         </div>
         <Link className={styles.primary} href="/checkout">Оформити замовлення</Link>
       </aside>

@@ -43,7 +43,6 @@ export function Combobox({ label, name, placeholder, options, selected, onSelect
   return (
     <ComboBox
       className={styles.field}
-      aria-label={label}
       name={name}
       value={selected?.value ?? null}
       onChange={(key) => {
@@ -64,7 +63,7 @@ export function Combobox({ label, name, placeholder, options, selected, onSelect
       <Label className={styles.label}>{label}</Label>
       <ComboBox.InputGroup className={styles.inputGroup}>
         <Input className={styles.input} placeholder={placeholder} autoComplete="off" aria-busy={loading || undefined} />
-        <ComboBox.Trigger className={styles.trigger} aria-label={`Показати варіанти: ${label}`} />
+        <ComboBox.Trigger className={styles.trigger} aria-label="Показати варіанти" />
       </ComboBox.InputGroup>
       {hint ? <Description className={styles.hint}>{hint}</Description> : null}
       <FieldError className={styles.error} />

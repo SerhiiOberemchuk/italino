@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDateTime, formatExactPrice } from "@/lib/format";
 import type { StoreOrderStatus } from "@/lib/crm/orders";
 import { trackAdsConversion, trackEvent } from "@/lib/analytics";
 import { trackPurchaseOnce } from "@/lib/purchase-event";
@@ -136,16 +136,16 @@ export function OrderStatus({ initialOrder, freeShipping }: Props) {
               {order.items.map((item, index) => (
                 <tr key={`${item.sku ?? item.name}-${index}`}>
                   <td>{item.name}{item.sku ? <small>Артикул {item.sku}</small> : null}</td>
-                  <td>{item.quantity} × {formatPrice(item.unitPrice, order.currency)}</td>
-                  <td>{formatPrice(item.total, order.currency)}</td>
+                  <td>{item.quantity} × {formatExactPrice(item.unitPrice, order.currency)}</td>
+                  <td>{formatExactPrice(item.total, order.currency)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ) : null}
         <dl className={styles.details}>
-          <div><dt>Доставка Новою Поштою</dt><dd>{freeShipping ? "Безкоштовно" : "За тарифами перевізника, при отриманні"}</dd></div>
-          <div><dt>{amountLabel}</dt><dd>{formatPrice(Number(order.totalAmount), order.currency)}</dd></div>
+          <div><dt>Доставка Новою Поштою</dt><dd>{order.shippingPayer === "shop" || (order.shippingPayer == null && freeShipping) ? "За рахунок магазину" : "За тарифами перевізника, при отриманні"}</dd></div>
+          <div><dt>{amountLabel}</dt><dd>{formatExactPrice(Number(order.totalAmount), order.currency)}</dd></div>
           {paid ? (
             <>
               <div><dt>Дата оплати</dt><dd>{order.paidAt ? formatDateTime(order.paidAt) : "—"}</dd></div>

@@ -29,7 +29,7 @@ export function QuickAdd({ product }: { product: ProductCard }) {
       image: variant.images[0]?.url ?? product.image, price: variant.price, currency: variant.currency,
       color: variant.color, size: variant.size, quantity: 1,
       href: `/product/${encodeURIComponent(product.id)}?sku=${encodeURIComponent(variant.sku)}`,
-      maxQuantity: sellableQuantity(variant) });
+      maxQuantity: sellableQuantity(variant), weight: variant.weight ?? null });
     trackEvent("add_to_cart", { currency: variant.currency, value: variant.price,
       items: [{ item_id: variant.id, item_name: variant.name, price: variant.price, quantity: 1 }] });
     setAdded(true);

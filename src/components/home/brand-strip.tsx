@@ -30,7 +30,7 @@ export function BrandStrip({ brands }: { brands: readonly CatalogBrand[] }) {
               найближчою поставкою.
             </p>
           </div>
-          <Link href="/catalog#catalog-filters" className="btn btn--ghost">
+          <Link href="/brands" className="btn btn--ghost">
             Усі бренди
           </Link>
         </div>

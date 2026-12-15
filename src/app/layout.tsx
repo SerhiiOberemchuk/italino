@@ -68,6 +68,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "uk_UA",
     siteName: "Italino",
+    images: [{ url: "/hero-oberem.webp", width: 1548, height: 1016, alt: "Italino — речі з Італії для кожного дня" }],
   },
 };
 

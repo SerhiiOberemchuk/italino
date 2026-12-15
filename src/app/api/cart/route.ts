@@ -52,6 +52,7 @@ export async function POST(request: Request) {
         quantity,
         href: `/product/${encodeURIComponent(key)}?sku=${encodeURIComponent(sku)}`,
         maxQuantity: sellable,
+        weight: product.weight ?? null,
       }];
     });
     return Response.json({ items });

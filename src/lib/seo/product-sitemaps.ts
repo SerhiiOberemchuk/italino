@@ -7,19 +7,11 @@ import { catalogQuery, getCatalogPage, getSitemapSkuPageCount, SITEMAP_PAGE_SIZE
  * Кількість моделей бере з того самого запису кешу, що й перша сторінка /catalog.
  */
 export async function productSitemapCount(): Promise<number> {
-  try {
-    const { modelCount } = await getCatalogPage(catalogQuery());
-    return Math.max(1, Math.ceil(modelCount / SITEMAP_PAGE_SIZE));
-  } catch {
-    return 1;
-  }
+  const { modelCount } = await getCatalogPage(catalogQuery());
+  return Math.max(1, Math.ceil(modelCount / SITEMAP_PAGE_SIZE));
 }
 
-/** Кількість SKU-файлів у sitemap індексі; за збою залишаємо один порожній файл. */
+/** Не маскуємо збій CRM як скорочення мапи сайту. */
 export async function skuSitemapCount(): Promise<number> {
-  try {
-    return await getSitemapSkuPageCount();
-  } catch {
-    return 1;
-  }
+  return getSitemapSkuPageCount();
 }

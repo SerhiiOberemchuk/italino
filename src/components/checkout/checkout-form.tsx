@@ -14,12 +14,13 @@ import { NextDispatchDate } from "@/components/home/dispatch-clock";
 import { CardMarks } from "@/components/ui/payment-marks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCartStore } from "@/lib/cart";
-import { formatPrice } from "@/lib/format";
+import { formatExactPrice as formatPrice } from "@/lib/format";
 import type { CrmCapabilityMethod } from "@/lib/crm/types";
 import { SHIPPING_METHODS } from "@/lib/shipping/methods";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
 import { ROZETKAPAY_PAYMENT_KEY } from "@/lib/store";
-import { amountToFreeShipping, qualifiesForFreeShipping } from "@/lib/shipping/free-shipping";
+import { italyDeliveryUah } from "@/lib/shipping/italy";
+import type { CartItem } from "@/lib/cart-item";
 import { trackEvent } from "@/lib/analytics";
 import { serializeStoredAttribution } from "@/lib/attribution";
 import { cartFingerprint, checkoutAttempt, CHECKOUT_ATTEMPT_KEY } from "@/lib/checkout/attempt";
@@ -30,6 +31,7 @@ export type CheckoutCapabilities = {
   minOrderAmount: number | null;
   /** Поріг безкоштовної доставки з CRM; `null` — не задано. */
   freeShippingFrom: number | null;
+  eurRate: number | null;
 };
 
 /** Можливості CRM приходять промісом: форма малюється одразу, залежні блоки — у своїх `<Suspense>`. */
@@ -75,20 +77,21 @@ function PaymentOptionsSkeleton() {
 
 type SummaryProps = CapabilitiesProps & { total: number; hydrated: boolean };
 
-function DeliveryCost({ capabilities, total, hydrated }: SummaryProps) {
-  const { freeShippingFrom } = use(capabilities);
-  const freeShipping = qualifiesForFreeShipping(total, freeShippingFrom);
+function DeliveryCost({ capabilities, total, hydrated, items, updatedRate }: SummaryProps & { items: CartItem[]; updatedRate?: number }) {
+  const { eurRate } = use(capabilities);
+  const rate = updatedRate ?? eurRate;
+  const delivery = rate === null ? null : italyDeliveryUah(items, rate);
   return (
     <>
       <div className={styles.summaryRow}>
-        <span>Доставка Новою Поштою</span>
-        {!hydrated ? <span><Skeleton width="7em" /></span> : freeShipping ? <strong>безкоштовно</strong> : <span>при отриманні</span>}
+        <span>Доставка з Італії</span>
+        {!hydrated ? <span><Skeleton width="7em" /></span> : <strong>{delivery === null ? "Тимчасово недоступна" : formatPrice(delivery, "UAH")}</strong>}
       </div>
-      {hydrated && freeShippingFrom !== null && !freeShipping ? (
-        <p className={styles.lineMeta}>
-          Ще {formatPrice(amountToFreeShipping(total, freeShippingFrom), "UAH")} — і доставка буде безкоштовною.
-        </p>
-      ) : null}
+      <p className={styles.lineMeta}>1,50 €/кг, мінімум 7 €. Доставка Новою поштою за рахунок магазину.</p>
+      <input type="hidden" name="deliveryCost" value={delivery ?? ""} />
+      <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
+        <span>До сплати</span><strong>{!hydrated ? <Skeleton width="4.5em" /> : delivery === null ? "—" : formatPrice(total + delivery, "UAH")}</strong>
+      </div>
     </>
   );
 }
@@ -99,13 +102,16 @@ function MinimumNotice({ capabilities, total, hydrated }: SummaryProps) {
   return <p className={styles.error}>Мінімальна сума — {formatPrice(minOrderAmount, "UAH")}</p>;
 }
 
-function SubmitButton({ capabilities, total, hydrated, pending }: SummaryProps & { pending: boolean }) {
-  const { payments, minOrderAmount } = use(capabilities);
+function SubmitButton({ capabilities, total, hydrated, pending, updatedRate }: SummaryProps & { pending: boolean; updatedRate?: number }) {
+  const { payments, minOrderAmount, eurRate } = use(capabilities);
   const belowMinimum = minOrderAmount !== null && total < minOrderAmount;
   return (
-    <button className={styles.primary} disabled={!hydrated || pending || !hasOnlinePayment(payments) || belowMinimum}>
-      {pending ? "Створюємо…" : "Перейти до оплати"}
-    </button>
+    <>
+      {(updatedRate ?? eurRate) === null ? <p className={styles.error}>Оформлення доставки тимчасово недоступне. Спробуйте пізніше.</p> : null}
+      <button className={styles.primary} disabled={!hydrated || pending || !hasOnlinePayment(payments) || belowMinimum || (updatedRate ?? eurRate) === null}>
+        {pending ? "Створюємо…" : "Перейти до оплати"}
+      </button>
+    </>
   );
 }
 
@@ -250,7 +256,7 @@ export function CheckoutForm({ capabilities }: Props) {
             <span>Доставка Новою Поштою</span><span><Skeleton width="7em" /></span>
           </div>
         )}>
-          <DeliveryCost capabilities={capabilities} total={total} hydrated={hydrated} />
+          <DeliveryCost capabilities={capabilities} total={total} hydrated={hydrated} items={items} updatedRate={state.deliveryRate} />
         </Suspense>
         <div className={styles.summaryRow}>
           <span>Відправка з Мілана</span>
@@ -259,9 +265,6 @@ export function CheckoutForm({ capabilities }: Props) {
         <p className={styles.lineMeta}>
           Отримання Новою Поштою — {SCHEDULE_COPY.transit} після відправки, зазвичай {SCHEDULE_COPY.arrivalOn}.
         </p>
-        <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-          <span>До сплати</span><strong>{hydrated ? formatPrice(total, "UAH") : <Skeleton width="4.5em" />}</strong>
-        </div>
         <Suspense fallback={null}>
           <MinimumNotice capabilities={capabilities} total={total} hydrated={hydrated} />
         </Suspense>
@@ -282,7 +285,7 @@ export function CheckoutForm({ capabilities }: Props) {
           <FieldError className={styles.fieldError} />
         </Checkbox>
         <Suspense fallback={<button className={styles.primary} disabled>Перейти до оплати</button>}>
-          <SubmitButton capabilities={capabilities} total={total} hydrated={hydrated} pending={pending} />
+          <SubmitButton capabilities={capabilities} total={total} hydrated={hydrated} pending={pending} updatedRate={state.deliveryRate} />
         </Suspense>
         <p className={styles.lineMeta}>Після створення замовлення відкриється захищена платіжна сторінка RozetkaPay.</p>
       </aside>

@@ -19,7 +19,7 @@ export const SHIPPING_METHODS = [
   {
     key: "nova_poshta",
     label: "Нова Пошта",
-    hint: "Відділення або поштомат; доставка за тарифами перевізника",
+    hint: "Відділення або поштомат; доставку Новою поштою оплачує магазин",
     /** `branch` — відділення чи поштомат перевізника (див. ORDER_DELIVERY_METHODS у CRM). */
     method: "branch",
   },

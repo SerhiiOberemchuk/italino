@@ -48,6 +48,7 @@ export function BuyBox() {
       quantity: 1,
       href: `/product/${encodeURIComponent(key)}`,
       maxQuantity: sellableQuantity(selected),
+      weight: selected.weight ?? null,
     });
   }
 

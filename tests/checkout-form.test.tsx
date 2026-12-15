@@ -16,7 +16,7 @@ vi.mock("@/components/checkout/nova-poshta-fields", () => ({NovaPoshtaFields:()=
 it("submits the existing contact, consent, address and retry fields through HeroUI Form", async () => {
   const user = userEvent.setup();
   useCartStore.setState({hydrated:true,items:[{productId:"product",sku:"SKU-1",name:"Товар",price:100,currency:"UAH",quantity:1,image:null,color:null,size:null,maxQuantity:5}]});
-  const capabilities = Promise.resolve({payments:[{key:"rozetkapay",label:"Картка",paymentLink:true,kind:"adapter" as const,status:"active" as const}],minOrderAmount:null,freeShippingFrom:null});
+  const capabilities = Promise.resolve({payments:[{key:"rozetkapay",label:"Картка",paymentLink:true,kind:"adapter" as const,status:"active" as const}],minOrderAmount:null,freeShippingFrom:null,eurRate:50});
   await act(async () => {render(<Suspense fallback="Завантаження"><CheckoutForm capabilities={capabilities} /></Suspense>);});
   await user.type(await screen.findByRole("textbox",{name:"Ім’я"}),"Олена");
   await user.type(screen.getByRole("textbox",{name:"Прізвище"}),"Тест");

@@ -11,6 +11,9 @@ import { WhyItalino } from "@/components/home/why-italino";
 import { brandLinks } from "@/lib/catalog/brands";
 import { homeCategories, type HomeCategory } from "@/lib/catalog/categories";
 import { catalogQuery, getCatalogPage, getStoreBrands, getStoreCategories } from "@/lib/crm/catalog";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 function reportCrmError(scope: string, error: unknown) {
   console.error(scope, error instanceof Error ? error.message : "Unknown error");

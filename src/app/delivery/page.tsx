@@ -3,14 +3,11 @@ import Link from "next/link";
 import { CutoffCountdown, NextDispatchDate } from "@/components/home/dispatch-clock";
 import { CardMarks } from "@/components/ui/payment-marks";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
-import { getFreeShippingThreshold } from "@/lib/crm/catalog";
-import { formatThreshold } from "@/lib/shipping/free-shipping";
 import styles from "../shop.module.css";
 
 export const metadata: Metadata = { title: "Доставка та оплата" };
 
 export default async function Page() {
-  const freeFrom = await getFreeShippingThreshold();
   return (
     <main className={`wrap ${styles.page}`}>
       <div className={styles.hero}>
@@ -45,14 +42,11 @@ export default async function Page() {
               вкажіть під час оформлення замовлення.
             </p>
             <p>
-              Доставку з Мілана до України враховано в ціні товару. Нову Пошту оплачує покупець за тарифами
-              перевізника під час отримання
-              {freeFrom !== null ? `, а для замовлень від ${formatThreshold(freeFrom)} доставка безкоштовна` : ""}.
+              Доставка з Італії коштує 1,50 € за кілограм, мінімум 7 € за замовлення. Сума в гривнях
+              за курсом магазину показується окремо в кошику й оплачується разом із товарами.
+              Якщо вага хоча б одного товару не вказана, застосовується мінімальна вартість 7 €.
+              Доставку Новою поштою оплачуємо ми.
               Строки орієнтовні й залежать від митного оформлення та роботи перевізника.
-            </p>
-            <p>
-              Вартість доставки залежно від ваги й розміру посилки можна розрахувати в{" "}
-              <a href="https://novaposhta.ua/shipping-cost/" target="_blank" rel="noopener"><u>калькуляторі Нової Пошти</u></a>.
             </p>
           </section>
 

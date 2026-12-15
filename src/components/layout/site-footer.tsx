@@ -67,7 +67,7 @@ export function SiteFooter() {
 
         {COLUMNS.map((column) => (
           <nav key={column.title} className={styles.col} aria-label={column.title}>
-            <h4>{column.title}</h4>
+            <h2>{column.title}</h2>
             <ul>
               {column.links.map((link) => (
                 <li key={link.href}>
@@ -79,7 +79,7 @@ export function SiteFooter() {
         ))}
 
         <div className={`${styles.col} ${styles.schedule}`}>
-          <h4>Графік поставок</h4>
+          <h2>Графік поставок</h2>
           <ul>
             <li>
               Прийом замовлень — <strong>{SCHEDULE_COPY.cutoffUntil}</strong>

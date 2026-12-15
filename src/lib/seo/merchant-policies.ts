@@ -11,9 +11,8 @@ export function merchantPolicyIds(siteUrl: URL) {
 /**
  * Загальні правила магазину для Google merchant listings.
  *
- * Вартість останньої милі залежить від тарифу перевізника, тому її тут не
- * вигадуємо. ShippingService все одно правдиво описує напрямок і строки, а
- * конкретну суму покупець бачить за тарифом Нової Пошти.
+ * Точна вартість залежить від ваги кошика й курсу CRM, тому статична
+ * розмітка описує умови, не вигадуючи суму для кожної пропозиції.
  */
 export function merchantPolicies(siteUrl: URL) {
   const ids = merchantPolicyIds(siteUrl);
@@ -36,7 +35,7 @@ export function merchantPolicies(siteUrl: URL) {
       "@type": "ShippingService",
       "@id": ids.shippingService,
       name: "Доставка Новою Поштою по Україні",
-      description: "Доставка до відділення або поштомату за тарифами Нової Пошти.",
+      description: "Доставка з Італії: 1,50 €/кг, мінімум 7 €; доставку Новою поштою оплачує магазин.",
       fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
       shippingConditions: {
         "@type": "ShippingConditions",

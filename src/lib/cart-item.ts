@@ -15,6 +15,7 @@ export type CartItem = {
   quantity: number;
   href?: string;
   maxQuantity?: number | null;
+  weight?: { value: number; unit: string | null } | null;
 };
 
 /** Рядки, що пережили збереження в localStorage або прийшли з `/api/cart`. */

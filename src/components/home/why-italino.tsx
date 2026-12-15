@@ -4,8 +4,6 @@ import {
   RefreshIcon,
   TruckIcon,
 } from "@/components/ui/icons";
-import { getFreeShippingThreshold } from "@/lib/crm/catalog";
-import { formatThreshold } from "@/lib/shipping/free-shipping";
 import styles from "./why-italino.module.css";
 
 // Тексти переваг — припущення до підтвердження (docs/PROJECT.md → Відкриті питання).
@@ -18,9 +16,7 @@ const ITEMS = [
   {
     icon: CreditCardIcon,
     title: "Ціна в гривнях без сюрпризів",
-    text: "Доставку з Мілана до України вже враховано в ціні на сайті.",
-    // Дописується фразою про безкоштовну Нову Пошту, якщо поріг задано в CRM.
-    freeShippingNote: true,
+    text: "Вартість доставки з Італії показуємо окремо в кошику. Доставку Новою поштою оплачуємо ми.",
   },
   {
     icon: TruckIcon,
@@ -35,7 +31,6 @@ const ITEMS = [
 ];
 
 export async function WhyItalino() {
-  const freeFrom = await getFreeShippingThreshold();
   return (
     <section className={styles.section} aria-labelledby="why-title">
       <div className="wrap">
@@ -57,9 +52,6 @@ export async function WhyItalino() {
               <h3>{item.title}</h3>
               <p>
                 {item.text}
-                {"freeShippingNote" in item && freeFrom !== null
-                  ? ` Від ${formatThreshold(freeFrom)} безкоштовна й доставка Новою Поштою.`
-                  : null}
               </p>
             </li>
           ))}

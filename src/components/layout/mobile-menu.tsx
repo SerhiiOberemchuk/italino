@@ -8,7 +8,7 @@ import { MenuIcon } from "@/components/ui/icons";
 import styles from "./mobile-menu.module.css";
 
 const CATALOG_LINKS = [
-  { label: "Бренди", href: "/catalog#catalog-filters" },
+  { label: "Бренди", href: "/brands" },
   { label: "Sale", href: "/catalog?discounted=true" },
 ] as const;
 

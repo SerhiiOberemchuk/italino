@@ -17,18 +17,14 @@ export default async function sitemap(props: { id: Promise<string> }): Promise<M
   if (!Number.isInteger(id) || id < 0) return [];
 
   const base = publicSiteUrl();
-  try {
-    const models = await getSitemapModels(id + 1);
-    return models.map((model) => {
-      const lastModified = new Date(model.updatedAt);
-      return {
-        url: new URL(`/product/${encodeURIComponent(model.key)}`, base).toString(),
-        lastModified: Number.isNaN(lastModified.getTime()) ? undefined : lastModified,
-        changeFrequency: "weekly",
-        priority: 0.7,
-      };
-    });
-  } catch {
-    return [];
-  }
+  const models = await getSitemapModels(id + 1);
+  return models.map((model) => {
+    const lastModified = new Date(model.updatedAt);
+    return {
+      url: new URL(`/product/${encodeURIComponent(model.key)}`, base).toString(),
+      lastModified: Number.isNaN(lastModified.getTime()) ? undefined : lastModified,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    };
+  });
 }

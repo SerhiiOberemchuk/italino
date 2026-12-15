@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductPageContent } from "@/components/catalog/product-page-content";
 import { getStoreProductBySku } from "@/lib/crm/catalog";
+import { metaDescription } from "@/lib/seo/description";
 
 export async function generateMetadata({ params }: PageProps<"/product/sku/[sku]">): Promise<Metadata> {
   const { sku } = await params;
@@ -9,9 +10,9 @@ export async function generateMetadata({ params }: PageProps<"/product/sku/[sku]
   const variantLabel = [product?.color, product?.size].filter(Boolean).join(" · ");
   return product ? {
     title: variantLabel ? `${product.name} — ${variantLabel}` : product.name,
-    description: product.description?.slice(0, 155),
+    description: metaDescription(product.description),
     alternates: { canonical: `/product/sku/${encodeURIComponent(sku)}` },
-    ...(product.images[0]?.url ? { openGraph: { images: [product.images[0].url] } } : {}),
+    ...(product.images[0]?.url ? { openGraph: { type: "website", locale: "uk_UA", siteName: "Italino", images: [product.images[0].url] } } : {}),
   } : { title: "Товар" };
 }
 

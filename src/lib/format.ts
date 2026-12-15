@@ -13,6 +13,14 @@ export function formatPrice(amount: number, currency = "UAH"): string {
   return `${sign}${digits} ${CURRENCY_SYMBOLS[currency] ?? currency}`;
 }
 
+/** Use kopecks when needed so receipt line arithmetic stays exact. */
+export function formatExactPrice(amount: number, currency = "UAH"): string {
+  const cents = Math.round(Math.abs(amount) * 100);
+  const whole = String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const fraction = cents % 100 ? `,${String(cents % 100).padStart(2, "0")}` : "";
+  return `${amount < 0 && cents ? "-" : ""}${whole}${fraction} ${CURRENCY_SYMBOLS[currency] ?? currency}`;
+}
+
 const KYIV_DATE_PARTS = new Intl.DateTimeFormat("uk-UA", {
   timeZone: "Europe/Kyiv",
   year: "numeric",

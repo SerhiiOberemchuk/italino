@@ -33,6 +33,7 @@ export type CrmProduct = {
   storefrontVisible?: boolean;
   barcode?: string | null;
   attributes?: CrmProductAttribute[];
+  weight?: { value: number; unit: string | null } | null;
   brand: { id: string; name: string | null } | null;
   category: { id: string; name: string | null; parentId: string | null } | null;
   /** Код моделі, спільний для всіх розмірів/кольорів однієї речі. */

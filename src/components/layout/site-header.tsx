@@ -13,7 +13,7 @@ import { MobileMenu } from "./mobile-menu";
 import styles from "./site-header.module.css";
 
 const SECONDARY_NAV = [
-  { label: "Бренди", href: "/catalog#catalog-filters", accent: false },
+  { label: "Бренди", href: "/brands", accent: false },
   { label: "Sale", href: "/catalog?discounted=true", accent: true },
   { label: "Для бізнесу", href: "/contacts", accent: false },
 ] as const;

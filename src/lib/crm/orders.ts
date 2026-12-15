@@ -24,6 +24,7 @@ type CrmOrderDetail = {
     updatedAt: string;
     /** Знімки позицій на момент замовлення; поля — як у рядках `crm_order_items`. */
     items?: unknown;
+    delivery?: { shippingPayer?: "shop" | "buyer" | null } | null;
   };
 };
 
@@ -51,6 +52,7 @@ export type StoreOrderStatus = {
   items: StoreOrderItem[];
   /** Час першої успішної оплати; `null`, доки замовлення не оплачене. */
   paidAt: string | null;
+  shippingPayer?: "shop" | "buyer" | null;
 };
 
 type CrmPaymentLink = {
@@ -125,6 +127,7 @@ export async function getStoreOrderStatus(orderId: string): Promise<StoreOrderSt
     updatedAt: detail.updatedAt,
     items: orderItems(detail.items),
     paidAt: paidAt(payments),
+    shippingPayer: detail.delivery?.shippingPayer ?? null,
   };
 }
 

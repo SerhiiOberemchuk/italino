@@ -5,7 +5,6 @@ import { ProductGallery, ProductGallerySkeleton } from "@/components/catalog/pro
 import { VariantSelectionProvider } from "@/components/catalog/variant-selection";
 import { galleryFor, isPurchasable, variantAxes } from "@/lib/catalog/variants";
 import type { CrmProduct } from "@/lib/crm/types";
-import { getFreeShippingThreshold } from "@/lib/crm/catalog";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
 import { NextDispatchDate } from "@/components/home/dispatch-clock";
 import {
@@ -14,7 +13,6 @@ import {
   ProductTitleSkeleton,
 } from "@/components/catalog/product-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatThreshold } from "@/lib/shipping/free-shipping";
 import { offerPolicyReferences } from "@/lib/seo/merchant-policies";
 import { publicSiteUrl } from "@/lib/site-url";
 import styles from "@/app/shop.module.css";
@@ -91,10 +89,8 @@ async function ProductSpecs({ variants }: { variants: Variants }) {
   );
 }
 
-/** Поріг з кешу CRM — частина статичної оболонки, як і решта блоку доставки. */
-async function FreeShippingNote() {
-  const freeFrom = await getFreeShippingThreshold();
-  return freeFrom !== null ? <><br />Доставка безкоштовна для замовлень від {formatThreshold(freeFrom)}.</> : null;
+function FreeShippingNote() {
+  return <><br />Доставка з Італії: 1,50 €/кг, мінімум 7 €. Нову пошту оплачуємо ми.</>;
 }
 
 async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants: Variants; skuPage: boolean | Promise<boolean> }) {
@@ -111,6 +107,7 @@ async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants:
 
   if (await skuPage) {
     const variant = variants[0];
+    const url = variant.sku ? new URL(`/product/sku/${encodeURIComponent(variant.sku)}`, publicSiteUrl()).toString() : undefined;
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "Product",
@@ -126,6 +123,7 @@ async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants:
         priceCurrency: variant.currency,
         price: variant.price,
         availability: schemaAvailability(variant),
+        url,
         ...offerPolicies,
       },
     };
@@ -159,6 +157,7 @@ async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants:
         priceCurrency: variant.currency,
         price: variant.price,
         availability: schemaAvailability(variant),
+        url: variant.sku ? new URL(`/product/${encodeURIComponent(lead.productGroupId ?? lead.id)}?sku=${encodeURIComponent(variant.sku)}`, publicSiteUrl()).toString() : undefined,
         ...offerPolicies,
       },
     })),

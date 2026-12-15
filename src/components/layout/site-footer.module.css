@@ -67,7 +67,7 @@
   color: var(--tomato);
 }
 
-.col h4 {
+.col h2 {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -99,7 +99,7 @@
   color: var(--paper);
 }
 
-.schedule h4 {
+.schedule h2 {
   color: var(--lime);
 }
 
@@ -197,10 +197,10 @@
 
 .top { padding-block: 3.5rem 3rem; }
 .brand p { font-size: 1rem; }
-.col h4 { color: var(--ink); font-size: 1.15rem; font-weight: 700; letter-spacing: -.02em; text-transform: none; }
+.col h2 { color: var(--ink); font-size: 1.15rem; font-weight: 700; letter-spacing: -.02em; text-transform: none; }
 .col ul { font-size: .95rem; font-weight: 400; }
 .schedule { background: #f4f4f2; color: var(--ink); border-radius: 18px; }
-.schedule h4, .schedule strong { color: var(--ink); }
+.schedule h2, .schedule strong { color: var(--ink); }
 .schedule ul { color: var(--ink-70); }
 .contacts svg { color: var(--ink); }
 

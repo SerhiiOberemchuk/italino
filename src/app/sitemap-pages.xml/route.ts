@@ -5,7 +5,7 @@ import { urlsetResponse, type SitemapUrl } from "@/lib/seo/sitemap-xml";
 import { publicSiteUrl } from "@/lib/site-url";
 
 const STATIC_PATHS = [
-  "/", "/catalog", "/delivery", "/returns", "/contacts",
+  "/", "/catalog", "/brands", "/delivery", "/returns", "/contacts",
   "/legal/offer", "/legal/terms", "/legal/privacy", "/legal/payment",
 ];
 
@@ -37,7 +37,8 @@ export async function GET(): Promise<Response> {
       });
     }
   } catch {
-    // Без CRM віддаємо лише статичну частину мапи.
+    // A temporary outage must not look like the removal of every category.
+    return new Response("Sitemap temporarily unavailable", { status: 503, headers: { "Retry-After": "300" } });
   }
 
   return urlsetResponse(entries);

@@ -8,8 +8,7 @@ export const PURCHASE_SENT_PREFIX = "italino:purchase:";
 
 /**
  * Спільна основа GA4 `purchase` і конверсії Google Ads. `totalAmount` — сума
- * товарів: доставку Новою Поштою покупець оплачує при отриманні, у замовлення
- * вона не входить.
+ * товарів, включно з розподіленою між ними вартістю доставки з Італії.
  */
 function transactionParams(order: StoreOrderStatus): ConversionParams {
   return { transaction_id: order.orderId, value: Number(order.totalAmount), currency: "UAH" };
