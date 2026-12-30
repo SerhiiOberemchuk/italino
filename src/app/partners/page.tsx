@@ -25,7 +25,7 @@ export default function PartnersPage() {
             <a className={partner.brand} href="https://obriym-crm.com/">
               <ObriymMark width={18} height={18} /> Obriym CRM
             </a>{" "}
-            допомагає команді Italino вести облік товарів і замовлень. Коли ви називаєте номер замовлення,
+            (Обріум СРМ) допомагає команді Italino вести облік товарів і замовлень. Коли ви називаєте номер замовлення,
             ми можемо перевірити його склад і статус оплати.
           </p>
         </section>
