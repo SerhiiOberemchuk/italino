@@ -22,7 +22,9 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    minimumCacheTTL: 2678400, // 31 days; a new image URL refreshes the cache.
+    // CRM uses distinct UUIDs for new uploads. Supplier images may change in place.
+    // Avoid forcing an extra month of stale bytes over the origin Cache-Control.
+    minimumCacheTTL: 86400,
     qualities: [75, 85],
     remotePatterns: [
       { protocol: "https", hostname: "media.on-gadget.com" },

@@ -8,7 +8,7 @@ import { tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
  * тож без вебхука зміни доходили б до сайту лише за добу.
  *
  * Два способи виклику POST /api/revalidate:
- * - вебхук Obriym CRM (події `product.*`, `catalog.changed`, `review.*`):
+ * - вебхук Obriym CRM (події `product.*`, `catalog.changed`):
  *   `x-obriym-signature: sha256=<HMAC-SHA256(секрет, сире тіло)>`, де секрет — той,
  *   що вписано у вебхук у CRM; тіло `{ event, timestamp, data }`. Скидає каталог,
  *   товари й сторінки названих у події моделей (`modelKey`, `modelKeys`);
@@ -16,7 +16,7 @@ import { tagsForCrmEvent } from "@/lib/crm/revalidate-tags";
  *   (без `tags` — усі теги каталогу).
  * Обидва звіряються з одним `REVALIDATE_SECRET`.
  */
-const KNOWN_TAGS = ["catalog", "products", "categories", "capabilities"] as const;
+const KNOWN_TAGS = ["catalog", "products", "categories", "capabilities", "shipping", "np-cities", "np-warehouses", "exchange-rates"] as const;
 
 function secretMatches(provided: string, expected: string): boolean {
   const a = Buffer.from(provided);
@@ -58,6 +58,9 @@ export async function POST(request: Request) {
   if (signature) {
     const crmTags = tagsForCrmEvent(parsed);
     for (const tag of crmTags) revalidateTag(tag, { expire: 0 });
+    if (process.env.CRM_METRICS === "1") {
+      console.info("[CRM webhook]", { invalidated: crmTags.length, fullCatalog: crmTags.includes("product-all") });
+    }
     return Response.json({ revalidated: crmTags });
   }
 
@@ -67,8 +70,8 @@ export async function POST(request: Request) {
     : [...KNOWN_TAGS];
   if (!tags.length) return Response.json({ error: "Невідомий тег." }, { status: 400 });
 
-  for (const tag of tags) revalidateTag(tag, "max");
-  if (tags.includes("products") || tags.includes("catalog")) revalidateTag("product-all", "max");
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  if (tags.includes("products") || tags.includes("catalog")) revalidateTag("product-all", { expire: 0 });
 
   return Response.json({ revalidated: tags });
 }

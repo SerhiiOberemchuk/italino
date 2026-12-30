@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { Variant } from "../lib/catalog";
+import { afterPurchase, finishAttempt, type BagLine as Line } from "../lib/cart";
 import { copy, type Locale } from "../lib/messages";
 
 const key = "italino-eu-bag";
 const changed = "italino-eu-bag-changed";
-type Line = { sku: string; quantity: number };
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -28,7 +28,7 @@ function parse(value: string): Line[] {
     const rows: unknown = JSON.parse(value);
     if (!Array.isArray(rows)) return [];
     return [...new Map(rows.slice(0, 40).filter((row): row is Line =>
-      row && typeof row.sku === "string" && Number.isInteger(row.quantity) && row.quantity > 0 && row.quantity <= 20,
+      row && typeof row.sku === "string" && row.sku.length <= 120 && Number.isInteger(row.quantity) && row.quantity > 0 && row.quantity <= 20,
     ).map((row) => [row.sku, row])).values()];
   } catch { return []; }
 }
@@ -38,13 +38,32 @@ export function useBag() {
 }
 
 export function updateBag(sku: string, quantity: number) {
-  const next = parse(snapshot()).filter((line) => line.sku !== sku);
-  if (quantity) next.push({ sku, quantity });
+  const rows = parse(snapshot());
+  const existing = rows.find((line) => line.sku === sku);
+  const next = rows.filter((line) => line.sku !== sku);
+  // Keep the generation when incrementing. Removing then adding the same SKU
+  // creates a new line which an older, slow checkout must leave untouched.
+  if (quantity) next.push(existing ? { ...existing, quantity } : { sku, quantity, lineId: crypto.randomUUID() });
+  return save(next);
+}
+
+function save(next: Line[]) {
   try {
     localStorage.setItem(key, JSON.stringify(next));
     window.dispatchEvent(new Event(changed));
     return true;
   } catch { return false; }
+}
+
+export function confirmOrder(id: string, cancelled: boolean) {
+  try {
+    finishAttempt(id, cancelled, (lines) => save(afterPurchase(parse(snapshot()), lines)));
+  } catch { /* The order remains accessible even if browser storage is blocked. */ }
+}
+
+export function ConfirmOrder({ id, cancelled }: { id: string; cancelled: boolean }) {
+  useEffect(() => confirmOrder(id, cancelled), [id, cancelled]);
+  return null;
 }
 
 export function addToBag({ sku, available }: Variant) {

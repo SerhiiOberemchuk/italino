@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { brandLinks } from "@/lib/catalog/brands";
-import { catalogQuery, getCatalogPage, getStoreBrands } from "@/lib/crm/catalog";
+import { getBrandPreview, getStoreBrands } from "@/lib/crm/catalog";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -18,6 +18,19 @@ function modelCount(count: number) {
   const last = count % 10;
   const suffix = count % 100 >= 11 && count % 100 <= 14 ? "моделей" : last === 1 ? "модель" : last >= 2 && last <= 4 ? "моделі" : "моделей";
   return `${count} ${suffix}`;
+}
+
+async function Preview({ items, name, first }: {
+  items: ReturnType<typeof getBrandPreview>; name: string; first: boolean;
+}) {
+  const cards = await items;
+  if (!cards.length) return <span className={styles.monogram}>{name.charAt(0)}</span>;
+  return cards.map((product, index) => (
+    <div className={styles.product} key={product.id}>
+      <Image src={product.image!} alt="" fill sizes="(max-width: 700px) 42vw, 23vw"
+        className={styles.productImage} preload={first && index === 0} />
+    </div>
+  ));
 }
 
 async function BrandCollection() {
@@ -33,12 +46,7 @@ async function BrandCollection() {
   }
   if (!brands.length) return <p className={styles.notice}>Незабаром тут з’являться бренди нашого каталогу.</p>;
 
-  const previews = await Promise.all(brands.map(async (brand) => {
-    try {
-      const { cards } = await getCatalogPage(catalogQuery({ brandId: brand.id }));
-      return [...new Map(cards.filter((card) => card.image).map((card) => [card.image, card])).values()].slice(0, 2);
-    } catch { return []; }
-  }));
+  const previews = brands.map((brand) => getBrandPreview(brand.id));
   const links = brandLinks(brands);
 
   return (
@@ -54,12 +62,9 @@ async function BrandCollection() {
               <div className={styles.visual}>
                 <div className={styles.cardTop}><span>ITALINO / БРЕНДИ</span><span>{String(index + 1).padStart(2, "0")}</span></div>
                 <div className={styles.products} aria-hidden="true">
-                  {previews[index].map((product, imageIndex) => (
-                    <div className={styles.product} key={product.id}>
-                      <Image src={product.image!} alt="" fill sizes="(max-width: 700px) 42vw, 23vw" className={styles.productImage} priority={index === 0 && imageIndex === 0} />
-                    </div>
-                  ))}
-                  {!previews[index].length ? <span className={styles.monogram}>{brand.name.charAt(0)}</span> : null}
+                  <Suspense fallback={<span className={styles.monogram}>{brand.name.charAt(0)}</span>}>
+                    <Preview items={previews[index]} first={index === 0} name={brand.name} />
+                  </Suspense>
                 </div>
                 {brand.image ? <div className={styles.logo}><Image src={brand.image} alt="" fill sizes="120px" /></div> : null}
               </div>

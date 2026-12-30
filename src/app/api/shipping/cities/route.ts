@@ -1,4 +1,4 @@
-import { searchCities } from "@/lib/crm/shipping";
+import { directoryErrorResponse, searchCities } from "@/lib/crm/shipping";
 import { CITY_QUERY_MIN } from "@/lib/shipping/nova-poshta";
 import { allowRequest, clientKey } from "@/lib/rate-limit";
 
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
 
   try {
     return Response.json({ cities: await searchCities(query) });
-  } catch {
-    return Response.json({ error: "Не вдалося завантажити міста." }, { status: 502 });
+  } catch (error) {
+    return directoryErrorResponse(error, "Не вдалося завантажити міста.");
   }
 }

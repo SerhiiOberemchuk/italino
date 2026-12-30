@@ -44,7 +44,7 @@ export function CatalogFiltersSkeleton() {
   );
 }
 
-/** Результати: лічильник без числа й повна сторінка карток-заготовок. */
+/** Зберігаємо висоту всієї сітки, але деталізуємо лише перші два ряди на десктопі. */
 export function CatalogResultsSkeleton() {
   return (
     <div className={styles.resultsBody}>
@@ -52,8 +52,10 @@ export function CatalogResultsSkeleton() {
       <p className={styles.resultsCount} aria-hidden="true">
         Знайдено моделей: <Skeleton width="3ch" />
       </p>
-      <div className={styles.grid} aria-hidden="true">
-        {Array.from({ length: CATALOG_PAGE_SIZE }, (_, index) => <ProductCardSkeleton key={index} />)}
+      <div className={`${styles.grid} ${styles.skeletonGrid}`} aria-hidden="true">
+        {Array.from({ length: CATALOG_PAGE_SIZE }, (_, index) => index < 6
+          ? <ProductCardSkeleton key={index} />
+          : <div key={index} className={styles.skeletonTile} />)}
       </div>
     </div>
   );

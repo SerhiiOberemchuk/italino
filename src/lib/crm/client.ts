@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { CrmApiError, CrmApiErrorDetail } from "./types";
+import { CrmReadBusy, runCrmRead } from "@/lib/rate-limit";
 
 export class CrmError extends Error {
   constructor(
@@ -19,7 +20,8 @@ export class CrmError extends Error {
 function crmErrorFrom(status: number, body: unknown): CrmError {
   const error = (body as { error?: Partial<CrmApiError> } | null)?.error;
   return new CrmError(
-    `HTTP_${status}`,
+    typeof error?.code === "string" && /^[A-Z0-9_]{1,80}$/.test(error.code)
+      ? error.code : `HTTP_${status}`,
     status,
     typeof error?.requestId === "string" ? error.requestId : undefined,
     typeof error?.reason === "string" ? error.reason : undefined,
@@ -68,13 +70,14 @@ export async function crmGet<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await runCrmRead(path, () => fetch(url, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
-    });
-  } catch {
+    }));
+  } catch (error) {
+    if (error instanceof CrmReadBusy) throw new CrmError("CRM_BUSY", 429);
     throw new CrmError("CONNECTION_FAILED");
   }
 

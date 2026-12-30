@@ -12,7 +12,7 @@
   inset: 0;
   background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
   transform: translateX(-100%);
-  animation: skeleton-shine 1.6s ease-in-out infinite;
+  animation: skeleton-shine 1.6s ease-in-out 220ms infinite;
 }
 
 /* Рядковий: стоїть у рядку тексту замість слова, висота — від поточного шрифту */

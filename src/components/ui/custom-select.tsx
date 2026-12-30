@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useIsSSR } from "@react-aria/ssr";
 import { Header } from "@heroui/react/header";
 import { Label } from "@heroui/react/label";
 import { ListBox } from "@heroui/react/list-box";
@@ -41,7 +42,33 @@ function groupOptions<Value extends string>(items: MenuItem<Value>[]): MenuGroup
 }
 
 export function CustomSelect<Value extends string>({ label, name, value, options, onValueChange }: CustomSelectProps<Value>) {
+  const initial = useIsSSR();
   const [open, setOpen] = useState(false);
+  useLayoutEffect(() => () => setOpen(false), []);
+  if (initial) {
+    // У статичній розмітці достатньо закритого поля. Повна колекція HeroUI
+    // створюється один раз у браузері, коли доступна взаємодія.
+    const selected = options.find((option) => option.value === value) ?? options[0];
+    return (
+      <div className={styles.field}>
+        <span className={styles.label}>{label}</span>
+        <input type="hidden" name={name} value={value} />
+        <button type="button" className={styles.trigger} aria-label={label} aria-haspopup="listbox" aria-expanded="false"
+          onClick={() => setOpen(true)}>
+          <span className={styles.value}>{selected?.label}</span>
+          <span className={styles.chevron} aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 8 5 5 5-5" /></svg>
+          </span>
+        </button>
+      </div>
+    );
+  }
+  return <InteractiveSelect label={label} name={name} value={value} options={options} onValueChange={onValueChange}
+    open={open} setOpen={setOpen} />;
+}
+
+function InteractiveSelect<Value extends string>({ label, name, value, options, onValueChange, open, setOpen }:
+  CustomSelectProps<Value> & { open: boolean; setOpen: (open: boolean) => void }) {
   const listBoxRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -49,9 +76,6 @@ export function CustomSelect<Value extends string>({ label, name, value, options
   const items = options.map((option, index) => ({ ...option, id: option.id ?? `${name}-${index}` }));
   const groups = groupOptions(items);
   const selected = items.find((option) => option.value === value) ?? items[0];
-
-  // Cache Components ховають маршрут через Activity: не відновлюємо відкритий список.
-  useLayoutEffect(() => () => setOpen(false), []);
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +91,7 @@ export function CustomSelect<Value extends string>({ label, name, value, options
     }
     document.addEventListener("pointerdown", dismissOutside, true);
     return () => document.removeEventListener("pointerdown", dismissOutside, true);
-  }, [open]);
+  }, [open, setOpen]);
 
   useLayoutEffect(() => {
     if (!open) return;

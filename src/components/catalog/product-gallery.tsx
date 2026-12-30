@@ -1,22 +1,19 @@
 "use client";
 
-import Image, { getImageProps } from "next/image";
-import { ViewTransition, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import Image from "next/image";
+import { lazy, Suspense, ViewTransition, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useParams } from "next/navigation";
 import { clearProductPreview, getProductPreview, getServerProductPreview, subscribeProductPreview } from "@/components/catalog/product-transition-preview";
 import { productTransitionName } from "@/lib/catalog/transition-name";
-import Lightbox, { type Labels } from "yet-another-react-lightbox";
-import Counter from "yet-another-react-lightbox/plugins/counter";
-import Inline from "yet-another-react-lightbox/plugins/inline";
-import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import "yet-another-react-lightbox/styles.css";
-import "yet-another-react-lightbox/plugins/counter.css";
+import type { Labels } from "yet-another-react-lightbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useVariantSelection } from "@/components/catalog/variant-selection";
 import { galleryFor } from "@/lib/catalog/variants";
 import styles from "./product-gallery.module.css";
 
 const STAGE_SIZES = "(min-width: 1024px) 50vw, 100vw";
+const ProductViewer = lazy(() => import("./product-gallery-viewer"));
+const ProductCarousel = lazy(() => import("./product-carousel"));
 /** Вказівник зсунувся далі — це був свайп каруселі, а не клік по фото. */
 const CLICK_SLOP_PX = 8;
 
@@ -48,7 +45,8 @@ export function ProductGallery() {
   }, [transitionKey]);
   const images = galleryFor(variants, selected);
   const [index, setIndex] = useState(0);
-  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerRatios, setViewerRatios] = useState<Map<string, number> | null>(null);
+  const imageRatios = useRef(new Map<string, number>());
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
 
   // Новий варіант — нова галерея; попередній індекс міг вказувати за її межі.
@@ -58,6 +56,7 @@ export function ProductGallery() {
   if (trackedVariantId !== selected.id) {
     setTrackedVariantId(selected.id);
     setIndex(0);
+    setViewerRatios(null);
   }
 
   if (!images.length) return null;
@@ -66,12 +65,10 @@ export function ProductGallery() {
   const single = images.length < 2;
   const alt = (position: number) => `${selected.name}${position ? ` — фото ${position + 1}` : ""}`;
   const slides = images.map((src, position) => ({ src, alt: alt(position) }));
-  // Повноекранний перегляд і зум — з оптимізатора Next (WebP/AVIF), а не з оригіналу CDN.
-  const viewerSlides = images.map((src, position) => ({
-    src: getImageProps({ src, alt: alt(position), fill: true, sizes: "100vw", quality: 85 }).props.src,
-    alt: alt(position),
-  }));
-  const hideWhenSingle = single ? { buttonPrev: () => null, buttonNext: () => null } : {};
+
+  function rememberRatio(src: string, image: HTMLImageElement) {
+    if (image.naturalWidth && image.naturalHeight) imageRatios.current.set(src, image.naturalWidth / image.naturalHeight);
+  }
 
   function rememberPointer(event: ReactPointerEvent) {
     pointerStart.current = { x: event.clientX, y: event.clientY };
@@ -81,8 +78,13 @@ export function ProductGallery() {
     const start = pointerStart.current;
     pointerStart.current = null;
     if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX) return;
-    setViewerOpen(true);
+    setViewerRatios(new Map(imageRatios.current));
   }
+
+  const openPoster = (
+    <button type="button" className={styles.open} aria-label={`Відкрити на весь екран: ${alt(current)}`}
+      onPointerDown={rememberPointer} onClick={openViewer} />
+  );
 
   return (
     <div className={styles.gallery}>
@@ -91,45 +93,21 @@ export function ProductGallery() {
         {/* Постер: поточне фото вже в HTML, до гідрації й вимірювання каруселі. Альт — у слайдів. */}
         <Image
           src={images[current]}
-          alt=""
-          aria-hidden
+          alt={single ? alt(current) : ""}
+          aria-hidden={!single || undefined}
           fill
           sizes={STAGE_SIZES}
           className={styles.image}
           loading="eager"
           fetchPriority="high"
+          onLoad={(event) => rememberRatio(images[current], event.currentTarget)}
         />
-        <Lightbox
-          plugins={[Inline]}
-          inline={{ className: styles.carousel }}
-          slides={slides}
-          index={current}
-          on={{ view: ({ index: next }) => setIndex(next) }}
-          carousel={{ finite: single, padding: 0, spacing: 0, imageFit: "contain", preload: 1 }}
-          labels={LABELS}
-          render={{
-            ...hideWhenSingle,
-            slide: ({ slide, offset }) => (
-              <button
-                type="button"
-                className={styles.open}
-                aria-label={`Відкрити на весь екран: ${slide.alt ?? selected.name}`}
-                onPointerDown={rememberPointer}
-                onClick={openViewer}
-              >
-                <Image
-                  src={slide.src}
-                  alt={slide.alt ?? ""}
-                  fill
-                  sizes={STAGE_SIZES}
-                  className={styles.image}
-                  loading={offset === 0 ? "eager" : "lazy"}
-                  draggable={false}
-                />
-              </button>
-            ),
-          }}
-        />
+        {single ? openPoster : (
+          <Suspense fallback={openPoster}>
+            <ProductCarousel slides={slides} index={current} labels={LABELS} sizes={STAGE_SIZES}
+              onIndex={setIndex} onPointerDown={rememberPointer} open={openViewer} />
+          </Suspense>
+        )}
       </div>
       </ViewTransition>
 
@@ -144,26 +122,24 @@ export function ProductGallery() {
               aria-current={position === current}
               onClick={() => setIndex(position)}
             >
-              <Image src={src} alt="" fill sizes="72px" />
+              <Image src={src} alt="" fill sizes="72px" onLoad={(event) => rememberRatio(src, event.currentTarget)} />
             </button>
           ))}
         </div>
       )}
 
-      <Lightbox
-        open={viewerOpen}
-        close={() => setViewerOpen(false)}
-        index={current}
-        slides={viewerSlides}
-        on={{ view: ({ index: next }) => setIndex(next) }}
-        plugins={[Zoom, Counter]}
-        carousel={{ finite: single }}
-        controller={{ closeOnBackdropClick: true, closeOnPullDown: true }}
-        labels={LABELS}
-        counter={{ separator: "з" }}
-        className={styles.viewer}
-        render={hideWhenSingle}
-      />
+      {viewerRatios && (
+        <Suspense fallback={<span className="sr-only" role="status">Відкриваємо фото…</span>}>
+          <ProductViewer
+            ratios={viewerRatios}
+            slides={slides}
+            index={current}
+            labels={LABELS}
+            onIndex={setIndex}
+            close={() => setViewerRatios(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

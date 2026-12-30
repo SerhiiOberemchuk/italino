@@ -1,7 +1,7 @@
 import { crm, CrmError, productVariant } from "../../../lib/catalog";
 import { checkoutSettings } from "../../../lib/checkout-settings";
 import { copy, isLocale } from "../../../lib/messages";
-import { orderIdPattern, orderStatus, paymentLink, stripeReady } from "../../../lib/orders";
+import { orderIdPattern, orderStatus, paymentLink, recoverOrder, stripeReady } from "../../../lib/orders";
 
 function failure(status: number) { return Response.json({ ok: false }, { status }); }
 
@@ -45,20 +45,28 @@ export async function POST(request: Request) {
   const customer = parseCustomer(body.customer);
   if (typeof id !== "string" || !orderIdPattern.test(id) || typeof locale !== "string" || !isLocale(locale)
     || !customer || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 40) return failure(400);
-  if (shippingCents !== settings.shippingCents) return failure(409);
   const lines = body.items.map(parseLine).filter((line) => line !== null);
   if (lines.length !== body.items.length || new Set(lines.map(({ sku }) => sku)).size !== lines.length) return failure(400);
 
   try {
-    if (!await stripeReady()) return failure(503);
-    const products = await Promise.all(lines.map(({ sku }) => productVariant(sku, locale, true)));
+    if (body.retry === true) {
+      const previous = await recoverOrder(id, locale);
+      // The first attempt may already have reserved the last unit. Never
+      // generate another payment link automatically when resolving a retry.
+      if (previous) return Response.json(previous);
+    }
+    if (shippingCents !== settings.shippingCents) return failure(409);
+    const [ready, products] = await Promise.all([
+      stripeReady(), Promise.all(lines.map(({ sku }) => productVariant(sku, locale, true))),
+    ]);
+    if (!ready) return failure(503);
     const items = lines.flatMap(({ sku, cents, quantity }, index) => {
       const product = products[index];
       return product && product.cents === cents && product.available >= quantity
         ? [{ sku, productName: product.name, quantity, unitPrice: (cents / 100).toFixed(2) }] : [];
     });
     if (items.length !== lines.length) return failure(409);
-    await crm("orders", {
+    const result = await crm<{ data: { externalId: string } }>("orders", {
       checkout: true, body: {
         currency: "EUR", externalId: id, stockCheck: "strict", customer,
         delivery: { method: "courier", cod: false },
@@ -69,6 +77,7 @@ export async function POST(request: Request) {
         notes: `Italino Europe · IT · ${locale} · Stripe · ${settings.policies[locale].terms}`,
       },
     });
+    if (result?.data?.externalId !== id) return failure(503);
     let payment: string | undefined;
     try {
       const status = await orderStatus(id);

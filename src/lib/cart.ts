@@ -57,7 +57,6 @@ export const useCartStore = create<CartStore>()(
       skipHydration: true,
       partialize: (state) => ({ items: state.items }),
       migrate: (persisted) => ({ items: validCartItems((persisted as { items?: unknown } | null)?.items) }),
-      onRehydrateStorage: () => (state) => state?.markHydrated(),
     },
   ),
 );

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Route } from "next";
+import { useIsSSR } from "@react-aria/ssr";
 import { use, useEffect, useState } from "react";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { categoryByPath } from "@/lib/catalog/categories";
@@ -61,8 +62,14 @@ export function CatalogFilters() {
   const { path, search } = useCatalogLocation();
   const searchString = search.toString();
 
-  const categoryPath = categoryByPath(categories, path)?.href ?? "/catalog";
+  const category = categoryByPath(categories, path);
+  const categoryPath = category?.href ?? "/catalog";
   const brand = search.get("brand") ?? "";
+  // Закритим спискам для SSR і першої гідрації потрібні лише поточні
+  // підписи. Решта вже є в контексті, додаткового запиту при відкритті немає.
+  const initial = useIsSSR();
+  const categoryOptions = initial ? (category ? [category] : []) : categories;
+  const brandOptions = initial ? (brand && brands.includes(brand) ? [brand] : []) : brands;
   const sort = sortValue(search.get("sort"));
   const urlQuery = (search.get("q") ?? "").trim();
 
@@ -104,7 +111,7 @@ export function CatalogFilters() {
         onValueChange={(value) => apply({ path: value })}
         options={[
           { value: "/catalog", label: "Усі категорії" },
-          ...categories.map((category) => ({
+          ...categoryOptions.map((category) => ({
             id: category.id,
             value: category.href,
             label: category.name,
@@ -130,7 +137,11 @@ export function CatalogFilters() {
         name="brand"
         value={brand}
         onValueChange={(value) => apply({ brand: value })}
-        options={[{ value: "", label: "Усі бренди" }, ...brands.map((name) => ({ value: name, label: name }))]}
+        options={[{ value: "", label: "Усі бренди" }, ...brandOptions.map((name, index) => ({
+          id: `brand-${(initial ? brands.indexOf(name) : index) + 1}`,
+          value: name,
+          label: name,
+        }))]}
       />
       <CustomSelect
         label="Сортування"

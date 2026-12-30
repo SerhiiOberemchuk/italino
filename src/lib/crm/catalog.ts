@@ -1,4 +1,7 @@
 import "server-only";
+import { validSku } from "./products";
+import { rememberKey } from "./model-keys";
+export { getLiveProductBySku, getLiveProductsBySkus, getProductVariants, getStandaloneById, getStoreProductBySku } from "./products";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { CATALOG_PAGE_SIZE } from "@/lib/catalog/page-size";
@@ -11,9 +14,6 @@ import type {
   CrmCategoryList,
   CrmModelList,
   CrmPagination,
-  CrmProduct,
-  CrmProductDetail,
-  CrmProductList,
 } from "./types";
 
 /** Моделей в одному товарному sitemap-файлі (максимум CRM). */
@@ -22,12 +22,6 @@ export const SITEMAP_PAGE_SIZE = 100;
 export const MAX_MODEL_KEYS = 100;
 /** Далі цієї сторінки не запитуємо: сміттєві `?page=` не мають плодити записи кешу. */
 export const MAX_CATALOG_PAGE = 500;
-/** Максимум CRM — 100 рядків на сторінку `/products` (варіанти однієї моделі). */
-const PER_PAGE = 100;
-/** Варіантів однієї моделі — до 300 (зараз максимум 84). */
-const MAX_VARIANT_PAGES = 3;
-/** Сторінок у наборі ключів моделей — до 5 000 моделей (зараз ~1 400). */
-const MAX_KEY_PAGES = 50;
 
 function validPagination(pagination: CrmPagination | undefined, page: number): pagination is CrmPagination {
   return Number.isInteger(pagination?.page)
@@ -59,6 +53,7 @@ async function fetchModels(
   if (!Array.isArray(result?.data) || !validPagination(result.pagination, page)) {
     throw new CrmError("INVALID_MODEL_LIST");
   }
+  for (const model of result.data) if (model.key) rememberKey(model.key, "model");
   return result;
 }
 
@@ -123,19 +118,25 @@ async function fetchCatalogPage(query: CatalogQuery): Promise<CatalogPage> {
  */
 export async function getCatalogPage(query: CatalogQuery): Promise<CatalogPage> {
   "use cache: remote";
-  cacheLife("days");
+  if (query.q) cacheLife("minutes");
+  else cacheLife("days");
   cacheTag("catalog", "products");
   return fetchCatalogPage(query);
 }
 
 /** Картки обраного одним запитом (`keys`, до 100) у збереженому порядку. */
 export async function getModelCards(keys: readonly string[]): Promise<CatalogCard[]> {
-  "use cache: remote";
-  cacheLife("days");
-  cacheTag("catalog", "products");
-
   const unique = [...new Set(keys)].slice(0, MAX_MODEL_KEYS);
   if (!unique.length) return [];
+  const cards = await getOrderedCards([...unique].sort());
+  const byId = new Map(cards.map((card) => [card.id, card]));
+  return unique.flatMap((id) => byId.get(id) ?? []);
+}
+
+async function getOrderedCards(unique: string[]) {
+  "use cache: remote";
+  cacheLife("hours");
+  cacheTag("catalog", "products");
   const result = await fetchModels({
     ...storeFilter(),
     keys: unique.join(","),
@@ -224,196 +225,72 @@ export type StoreBrand = {
   modelCount: number;
 };
 
-/**
- * Бренди вітрини — фасет `/models` з кількістю опублікованих моделей.
- * `/brands` віддає бренди всього workspace, тож із нього беремо тільки логотипи.
- */
-export async function getStoreBrands(): Promise<StoreBrand[]> {
+/** Назви та ID фільтрів не залежать від відповіді сервісу логотипів. */
+export async function getBrandFacets(): Promise<StoreBrand[]> {
   "use cache: remote";
   cacheLife("days");
   cacheTag("catalog", "products");
-
-  const [models, brands] = await Promise.all([
-    fetchModels({ ...shelfFilter(), perPage: 1, facets: "true" }, 1),
-    crmGet<CrmBrandList>("brands"),
-  ]);
+  const models = await fetchModels({ ...shelfFilter(), perPage: 1, facets: "true" }, 1);
   if (!Array.isArray(models.facets?.brands)) throw new CrmError("INVALID_MODEL_FACETS");
-  const images = new Map((Array.isArray(brands?.data) ? brands.data : [])
-    .map((brand) => [brand.id, brand.imageUrl]));
   return models.facets.brands
     .filter((brand) => brand.count > 0 && hasIdAndName(brand))
-    .map((brand) => ({
-      id: brand.id,
-      name: brand.name.trim(),
-      imageUrl: images.get(brand.id) || null,
-      modelCount: brand.count,
-    }))
+    .map((brand) => ({ id: brand.id, name: brand.name.trim(), imageUrl: null, modelCount: brand.count }))
     .sort((a, b) => b.modelCount - a.modelCount || a.name.localeCompare(b.name, "uk"));
 }
 
-async function fetchProductVariants(key: string): Promise<CrmProduct[]> {
-  const query = {
-    ...storeFilter(),
-    productGroupId: key,
-    perPage: PER_PAGE,
-    page: 1,
-  };
-  // productGroupId уже підтримується CRM, хоча його ще немає в опублікованій OpenAPI-схемі.
-  const first = await crmGet<CrmProductList>("products", query);
-  if (!Array.isArray(first?.data)) throw new CrmError("INVALID_PRODUCT_LIST");
-  const exact = first.data.filter((product) => product.productGroupId === key);
-  if (exact.length) {
-    const totalPages = Math.min(
-      MAX_VARIANT_PAGES,
-      Math.ceil(first.pagination.total / Math.max(1, first.pagination.perPage)),
-    );
-    if (totalPages <= 1) return exact;
-    const rest = await Promise.all(
-      Array.from({ length: totalPages - 1 }, (_, index) => crmGet<CrmProductList>("products", {
-        ...query,
-        page: index + 2,
-      })),
-    );
-    return [first, ...rest].flatMap((page) => page.data)
-      .filter((product) => product.productGroupId === key);
-  }
-
-  // Модель без productGroupId має URL за id самого товару.
-  if (!/^[a-z0-9_-]+$/i.test(key)) return [];
-  try {
-    const result = await crmGet<CrmProductDetail>(`products/${key}`);
-    const product = result?.data;
-    return product
-      && product.id === key
-      && product.status === "active"
-      && product.storefrontVisible !== false
-      ? [product]
-      : [];
-  } catch (error) {
-    if (error instanceof CrmError && error.status === 404) return [];
-    throw error;
-  }
-}
-
-function validSku(sku: string): boolean {
-  return sku !== "." && sku !== ".." && /^[a-z0-9._-]{1,120}$/i.test(sku);
-}
-
-async function fetchProductBySku(sku: string): Promise<CrmProduct | null> {
-  if (!validSku(sku)) return null;
-  try {
-    const result = await crmGet<CrmProductDetail>(`products/sku/${sku}`);
-    const product = result?.data;
-    return product
-      && product.sku === sku
-      && product.status === "active"
-      && product.storefrontVisible !== false
-      ? product
-      : null;
-  } catch (error) {
-    if (error instanceof CrmError && error.status === 404) return null;
-    throw error;
-  }
-}
-
-export async function getStoreProductBySku(sku: string): Promise<CrmProduct | null> {
+async function brandLogos() {
   "use cache: remote";
-  cacheLife("days");
+  cacheTag("catalog", "brand-logos");
+  const result = await crmGet<CrmBrandList>("brands").catch(() => null);
+  const valid = Array.isArray(result?.data);
+  if (valid) cacheLife("days");
+  else cacheLife("minutes");
+  return valid ? result!.data.map(({ id, imageUrl }) => ({ id, imageUrl })) : [];
+}
+
+export async function getStoreBrands(): Promise<StoreBrand[]> {
+  const [brands, logos] = await Promise.all([getBrandFacets(), brandLogos()]);
+  const images = new Map(logos.map((logo) => [logo.id, logo.imageUrl]));
+  return brands.map((brand) => ({ ...brand, imageUrl: images.get(brand.id) || null }));
+}
+
+/** Для прев’ю не потрібна вся сторінка каталогу та її варіанти. */
+export async function getBrandPreview(brandId: string): Promise<CatalogCard[]> {
+  "use cache: remote";
   cacheTag("catalog", "products");
-  return fetchProductBySku(sku);
+  const result = await fetchModels({ ...shelfFilter(), perPage: 4, sort: "newest", brandId }, 1).catch(() => null);
+  if (result) cacheLife("days");
+  else cacheLife("minutes");
+  if (!result) return [];
+  const cards = result.data.map((model) => modelCard(model)).filter((card) => card.image);
+  return [...new Map(cards.map((card) => [card.image, card])).values()].slice(0, 2);
 }
 
-export async function getLiveProductBySku(sku: string): Promise<CrmProduct | null> {
-  return fetchProductBySku(sku);
-}
-
-type StoreModelKeys = { keys: string[]; complete: boolean };
-
-/**
- * Ключі всіх моделей вітрини — ті самі правила видимості, що й у сторінки товару.
- * ~14 запитів до CRM раз на добу або одразу після вебхука CRM (тег `catalog`).
- * `complete: false`, якщо моделей більше, ніж уміщує набір: тоді відсутність
- * ключа нічого не доводить.
- */
-async function getStoreModelKeys(): Promise<StoreModelKeys> {
+async function cachedCapabilities() {
   "use cache: remote";
-  cacheLife("days");
-  cacheTag("catalog", "products");
-
-  const query = { ...storeFilter(), perPage: SITEMAP_PAGE_SIZE, sort: "newest" };
-  const first = await fetchModels(query, 1);
-  const pageCount = Math.ceil(first.pagination.total / first.pagination.perPage);
-  const rest = await Promise.all(
-    Array.from({ length: Math.min(MAX_KEY_PAGES, pageCount) - 1 }, (_, index) => fetchModels(query, index + 2)),
-  );
-  return {
-    keys: [first, ...rest].flatMap((page) => page.data.map((model) => model.key)),
-    complete: pageCount <= MAX_KEY_PAGES,
-  };
-}
-
-/**
- * Чи варто питати CRM про цю адресу. Вигадана адреса `/product/<будь-що>`
- * інакше коштувала б 1–2 запити до спільної на всіх відвідувачів квоти токена
- * (120 запитів/хв), і кеш за ключем від цього не рятує: кожна вигадана адреса
- * нова. Коли набір недоступний, адреса пропускається — справжній товар не має
- * зникнути через збій допоміжного запиту.
- */
-async function isStoreModelKey(key: string): Promise<boolean> {
-  try {
-    const { keys, complete } = await getStoreModelKeys();
-    return !complete || keys.includes(key);
-  } catch (error) {
-    console.error("[Catalog model keys]", error instanceof Error ? error.message : "Unknown error");
-    return true;
-  }
-}
-
-async function getCachedProductVariants(key: string): Promise<CrmProduct[]> {
-  "use cache: remote";
-  cacheLife("days");
-  cacheTag("product-all", `product-${key.slice(0, 180)}`);
-  return fetchProductVariants(key);
-}
-
-/** Варіанти моделі за адресою; адреса, якої немає серед моделей вітрини, у CRM не йде. */
-export async function getProductVariants(key: string): Promise<CrmProduct[]> {
-  if (!(await isStoreModelKey(key))) return [];
-  return getCachedProductVariants(key);
+  cacheTag("capabilities");
+  const result = await getLiveCapabilities().catch(() => null);
+  const valid = !!result?.cart && Array.isArray(result.payments);
+  if (valid) cacheLife("hours");
+  else cacheLife("minutes");
+  return valid ? result : null;
 }
 
 export async function getCapabilities() {
-  "use cache: remote";
-  cacheLife("hours");
-  cacheTag("capabilities");
-  return (await crmGet<CrmCapabilities>("capabilities")).data;
+  const data = await cachedCapabilities();
+  if (!data) throw new CrmError("CAPABILITIES_UNAVAILABLE", 503);
+  return data;
 }
 
-/** Re-read rules at order creation so a cached quote cannot override current CRM settings. */
+/** Перед замовленням не використовуємо кеш попередньої оцінки. */
 export async function getLiveCapabilities() {
   return (await crmGet<CrmCapabilities>("capabilities")).data;
 }
 
-/**
- * Поріг безкоштовної доставки з CRM у гривнях. `null` — поріг не задано,
- * валюта не гривня або CRM недоступна: тоді безкоштовну доставку не обіцяємо.
- * Кешується разом із capabilities; негайно оновити — POST /api/revalidate
- * з тегом `capabilities`.
- */
 export async function getFreeShippingThreshold(): Promise<number | null> {
-  "use cache: remote";
-  cacheLife("hours");
-  cacheTag("capabilities");
-  try {
-    // Keep the fallback inside the cached scope. Cache Components surface a rejected
-    // cached call during prerender even when an uncached caller tries to catch it.
-    const { cart } = (await crmGet<CrmCapabilities>("capabilities")).data;
-    return cart.currency === "UAH" && typeof cart.freeShippingThreshold === "number"
-      ? cart.freeShippingThreshold
-      : null;
-  } catch {
-    return null;
-  }
+  const cart = (await cachedCapabilities())?.cart;
+  return cart?.currency === "UAH" && typeof cart.freeShippingThreshold === "number"
+    ? cart.freeShippingThreshold : null;
 }
 
 export type CustomerAccountLinks = {
@@ -435,23 +312,12 @@ const NO_ACCOUNT: CustomerAccountLinks = { businessUrl: null, url: null };
  * негайно — POST /api/revalidate з тегом `capabilities`.
  */
 export async function getCustomerAccount(): Promise<CustomerAccountLinks> {
-  "use cache: remote";
-  // Шапка є на кожній сторінці, тож цей профіль задає ритм оновлення всіх
-  // статичних сторінок. CRM не шле події про налаштування кабінету, тому
-  // годину, а не дні; негайно — POST /api/revalidate з тегом `capabilities`.
-  cacheLife("hours");
-  cacheTag("capabilities");
-  try {
-    // Як і поріг доставки, помилку ловимо всередині кешу: під час пререндеру
-    // відхилений кешований виклик спливає навіть у того, хто його ловить.
-    const { customerAccount } = (await crmGet<CrmCapabilities>("capabilities")).data;
-    return {
-      businessUrl: httpsUrl(customerAccount?.businessUrl),
-      url: httpsUrl(customerAccount?.url),
-    };
-  } catch {
-    return NO_ACCOUNT;
-  }
+  const customerAccount = (await cachedCapabilities())?.customerAccount;
+  if (!customerAccount) return NO_ACCOUNT;
+  return {
+    businessUrl: httpsUrl(customerAccount.businessUrl),
+    url: httpsUrl(customerAccount.url),
+  };
 }
 
 /** Адреса кабінету покупця або `null`, коли його немає. */

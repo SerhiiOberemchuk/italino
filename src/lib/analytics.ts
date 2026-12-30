@@ -13,6 +13,27 @@ export const GA_MEASUREMENT_ID = "G-5PRGP4ZY51";
 const GOOGLE_ADS_ID = "AW-18527541640";
 const GOOGLE_ADS_PURCHASE_LABEL = "x7c9CL_om7UdEIizz4JF";
 
+export function isOrderPath(pathname: string): boolean {
+  return /^\/(?:order|checkout\/success)(?:\/|$)/i.test(pathname);
+}
+
+type ConversionWindow = Window & { gtag?: (...args: unknown[]) => void };
+
+function privatePage() {
+  return { page_location: new URL("/order", window.location.origin).href, page_referrer: "" };
+}
+
+// Сторінку квитанції відкривають повним переходом. На ній відсутній
+// автоматичний page_view та Clarity. Явні конверсії отримують лише публічну адресу.
+export function configureOrderConversions() {
+  const gtag = (window as ConversionWindow).gtag;
+  if (!gtag) return;
+  const config = { ...privatePage(), send_page_view: false, allow_enhanced_conversions: false };
+  gtag("set", privatePage());
+  gtag("config", GA_MEASUREMENT_ID, config);
+  gtag("config", GOOGLE_ADS_ID, config);
+}
+
 /*
  * Поза продакшн-доменом (localhost, preview) аналітики свідомо немає, а пакетні
  * функції на це не розраховують: `Clarity.event()` падає без `window.clarity`,
@@ -48,6 +69,11 @@ type EventParams = Record<
  * (purchase), позначають надісланими лише після цього.
  */
 export function trackEvent(name: string, params: EventParams = {}): boolean {
+  if (typeof window !== "undefined" && isOrderPath(window.location.pathname)) {
+    if (name !== "purchase" || !gaReady()) return false;
+    (window as ConversionWindow).gtag?.("event", name, { ...params, ...privatePage() });
+    return true;
+  }
   if (clarityReady()) Clarity.event(name);
   if (!gaReady()) return false;
   sendGAEvent("event", name, params);
@@ -66,8 +92,13 @@ export function trackAdsConversion(params: {
   currency: string;
 }): void {
   if (!GOOGLE_ADS_ID || !GOOGLE_ADS_PURCHASE_LABEL || !gaReady()) return;
-  sendGAEvent("event", "conversion", {
+  const conversion = {
     send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_PURCHASE_LABEL}`,
     ...params,
-  });
+  };
+  if (isOrderPath(window.location.pathname)) {
+    (window as ConversionWindow).gtag?.("event", "conversion", { ...conversion, ...privatePage() });
+  } else {
+    sendGAEvent("event", "conversion", conversion);
+  }
 }

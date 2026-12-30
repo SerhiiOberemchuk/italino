@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { BrandStrip } from "@/components/home/brand-strip";
 import { CategoryTiles } from "@/components/home/category-tiles";
 import { DispatchBanner } from "@/components/home/dispatch-banner";
@@ -27,25 +29,29 @@ export default function HomePage() {
   );
 }
 
+async function HomeBrands({ brands }: { brands: Promise<Awaited<ReturnType<typeof getStoreBrands>> | null> }) {
+  const values = await brands;
+  if (values) return <BrandStrip brands={brandLinks(values)} />;
+  await connection();
+  return null;
+}
+
 async function HomeContent() {
+  const brands = getStoreBrands().catch((error) => {
+    reportCrmError("[CRM brands]", error);
+    return null;
+  });
   // Усі дані головної — з кешу CRM, тож сторінка пререндериться й оновлюється за cacheLife.
   // Товари головної — це перша сторінка каталогу (той самий запис кешу, що й /catalog),
   // а не окреме завантаження.
-  const load = () => Promise.allSettled([
-    getStoreCategories(), getStoreBrands(), getCatalogPage(catalogQuery()),
+  const [categoryResult, catalogResult] = await Promise.allSettled([
+    getStoreCategories(), getCatalogPage(catalogQuery()),
   ]);
-  let [categoryResult, brandResult, catalogResult] = await load();
-  if ([categoryResult, brandResult, catalogResult].some((result) => result.status === "rejected")) {
-    // Не зберігаємо порожню головну в статичній збірці, якщо CRM тимчасово недоступна.
-    await connection();
-    [categoryResult, brandResult, catalogResult] = await load();
-  }
+  if (categoryResult.status === "rejected" || catalogResult.status === "rejected") await connection();
   if (categoryResult.status === "rejected") reportCrmError("[CRM categories]", categoryResult.reason);
-  if (brandResult.status === "rejected") reportCrmError("[CRM brands]", brandResult.reason);
   if (catalogResult.status === "rejected") reportCrmError("[CRM catalog]", catalogResult.reason);
 
   const categories = categoryResult.status === "fulfilled" ? categoryResult.value : [];
-  const brands = brandResult.status === "fulfilled" ? brandLinks(brandResult.value) : [];
   const catalog = catalogResult.status === "fulfilled" ? catalogResult.value : null;
   const productCards = catalog?.cards ?? [];
   const categoryCards = homeCategories(categories, productCards);
@@ -72,7 +78,7 @@ async function HomeContent() {
         }
       />
       <Lifestyle />
-      <BrandStrip brands={brands} />
+      <Suspense fallback={null}><HomeBrands brands={brands} /></Suspense>
       {/* Найбільшу знижку не рахуємо: для цього довелося б читати весь склад. */}
       <PromoSplit saleImage={saleImage} businessImage={businessImage} maxDiscount={null} />
       <DispatchBanner />
@@ -82,5 +88,3 @@ async function HomeContent() {
     </main>
   );
 }
-import { connection } from "next/server";
-import { Suspense } from "react";

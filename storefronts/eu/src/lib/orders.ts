@@ -2,27 +2,42 @@ import "server-only";
 import { crm, CrmError } from "./catalog";
 import type { CheckoutSettings } from "./checkout-settings";
 import type { Locale } from "./messages";
+import type { RecoveredOrder } from "./cart";
+export { orderIdPattern } from "./cart";
 
-export const orderIdPattern = /^italino-eu-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const checkout = { fresh: true, checkout: true };
-type OrderDetail = { externalId: string; currency: string; totalAmount: string | number; status: string };
+type Payment = { status: string };
+type OrderDetail = { externalId: string; currency: string; totalAmount: string | number; status: string; payments?: Payment[] };
 type PaymentLink = { checkoutUrl: string; currency: string | null; provider: string | null; returnUrl: string | null };
 
 export async function stripeReady() {
   try {
     const { data } = await crm<{ data: { payments: { key: string; status: string; paymentLink?: boolean }[] } }>("capabilities", checkout);
     return data.payments.some((payment) => payment.key === "stripe" && payment.status === "active" && payment.paymentLink);
-  } catch { return false; }
+  } catch { return null; }
+}
+
+async function orderDetail(id: string) {
+  const { data } = await crm<{ data: OrderDetail }>(`orders/${id}`, checkout);
+  if (data.externalId !== id || data.currency !== "EUR" || !data.status) throw new CrmError(502);
+  return data;
+}
+
+export async function recoverOrder(id: string, locale: Locale): Promise<RecoveredOrder | null> {
+  try {
+    const order = await orderDetail(id);
+    return { order: `/${locale}/order/${id}`, cancelled: ["cancelled", "refunded"].includes(order.status) };
+  } catch (error) {
+    if (error instanceof CrmError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function orderStatus(id: string) {
-  const [order, payments] = await Promise.all([
-    crm<{ data: OrderDetail }>(`orders/${id}`, checkout),
-    crm<{ data: { status: string }[] }>(`orders/${id}/payments`, checkout),
-  ]);
-  if (order.data.externalId !== id || order.data.currency !== "EUR") throw new CrmError(404);
-  const statuses = payments.data.map(({ status }) => status);
-  const cancelled = ["cancelled", "refunded"].includes(order.data.status) || statuses.includes("refunded");
+  const order = await orderDetail(id);
+  const payments = order.payments ?? (await crm<{ data: Payment[] }>(`orders/${id}/payments`, checkout)).data;
+  const statuses = payments.map(({ status }) => status);
+  const cancelled = ["cancelled", "refunded"].includes(order.status) || statuses.includes("refunded");
   return { cancelled, paid: !cancelled && (statuses.includes("paid") || statuses.includes("partially_refunded")) };
 }
 

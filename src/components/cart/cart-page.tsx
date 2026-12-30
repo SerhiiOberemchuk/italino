@@ -3,10 +3,12 @@
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuantityField } from "./quantity-field";
-import { useCartStore } from "@/lib/cart";
+import { useCartStore, type CartItem } from "@/lib/cart";
+import { lineKopecks, merchandiseTotal, reconcileLines } from "./reconcile";
+import { useDeliveryRate } from "./use-delivery-rate";
 import { LOW_STOCK_THRESHOLD } from "@/lib/catalog/variants";
 import { formatExactPrice as formatPrice } from "@/lib/format";
 import { italyDeliveryCharge } from "@/lib/shipping/italy";
@@ -37,7 +39,7 @@ function CartSkeleton() {
       <aside className={styles.summary}>
         <h2>Ваше замовлення</h2>
         <div className={styles.summaryRow}><span>Товари</span><strong><Skeleton width="4.5em" /></strong></div>
-        <div className={styles.summaryRow}><span>Доставка Новою Поштою</span><span><Skeleton width="8em" /></span></div>
+        <div className={styles.summaryRow}><span>Доставка з Італії</span><span><Skeleton width="8em" /></span></div>
         <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
           <span>Разом</span><strong><Skeleton width="4.5em" /></strong>
         </div>
@@ -47,14 +49,44 @@ function CartSkeleton() {
   );
 }
 
-export function CartPage({ eurRate, freeShippingFrom }: { eurRate: number | null; freeShippingFrom: number | null }) {
+type CartProps = { threshold: Promise<number | null> };
+
+function DeliverySkeleton() {
+  return (
+    <>
+      <div className={styles.summaryRow}><span>Доставка з Італії</span><Skeleton width="6em" /></div>
+      <div className={`${styles.summaryRow} ${styles.summaryTotal}`}><span>Разом</span><Skeleton width="6em" /></div>
+    </>
+  );
+}
+
+function CartDelivery({ items, threshold, total }: CartProps & { items: CartItem[]; total: number }) {
+  const freeShippingFrom = use(threshold);
+  const eurRate = useDeliveryRate(freeShippingFrom === null || total < freeShippingFrom);
+  if (eurRate === undefined) return <DeliverySkeleton />;
+  const delivery = italyDeliveryCharge(items, total, eurRate, freeShippingFrom);
+  return (
+    <>
+      <div className={styles.summaryRow}>
+        <span>Доставка з Італії</span>
+        <strong>{delivery === null ? "Тимчасово недоступна" : delivery === 0 ? "Безкоштовно" : formatPrice(delivery, "UAH")}</strong>
+      </div>
+      {freeShippingFrom !== null && total < freeShippingFrom ? <p className={styles.lineMeta}>Ще {formatPrice(amountToFreeShipping(total, freeShippingFrom), "UAH")} у товарах — і доставка буде безкоштовною.</p> : null}
+      <p className={styles.lineMeta}>{delivery === 0 ? "Доставку з Італії та Новою поштою оплачує магазин." : "1,50 €/кг, мінімум 7 €. Доставка Новою поштою оплачена магазином."}</p>
+      <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
+        <span>Разом</span><strong>{delivery === null ? "—" : formatPrice(total + delivery, "UAH")}</strong>
+      </div>
+    </>
+  );
+}
+
+export function CartPage({ threshold }: CartProps) {
   const hydrated = useCartStore((state) => state.hydrated);
   const items = useCartStore((state) => state.items);
   const setItems = useCartStore((state) => state.setItems);
   const setQuantity = useCartStore((state) => state.setQuantity);
   const [validationMessage, setValidationMessage] = useState("");
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const delivery = italyDeliveryCharge(items, total, eurRate, freeShippingFrom);
+  const total = merchandiseTotal(items);
 
   /*
    * Звірка цін і залишків один раз після регідрації. Поточні рядки читаємо
@@ -70,15 +102,19 @@ export function CartPage({ eurRate, freeShippingFrom }: { eurRate: number | null
     fetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: current.map(({ sku, quantity }) => ({ sku, quantity })) }),
+      body: JSON.stringify({ items: current.map(({ sku, quantity, href, weight }) => ({ sku, quantity, href, weight })) }),
       signal: controller.signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error();
         const result = await response.json() as { items: typeof current };
-        if (JSON.stringify(result.items) === JSON.stringify(useCartStore.getState().items)) return;
-        setItems(result.items);
-        setValidationMessage("Кошик оновлено за актуальними цінами й залишками.");
+        if (controller.signal.aborted) return;
+        const latest = useCartStore.getState().items;
+        const next = reconcileLines(current, latest, result.items);
+        if (next.items.some((item, index) => item !== latest[index]) || next.items.length !== latest.length) {
+          setItems(next.items);
+        }
+        setValidationMessage(next.changed ? "Кошик оновлено за актуальними цінами й залишками." : "");
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -124,7 +160,7 @@ export function CartPage({ eurRate, freeShippingFrom }: { eurRate: number | null
                   Видалити
                 </button>
               </div>
-              <strong>{formatPrice(item.price * item.quantity, item.currency)}</strong>
+              <strong>{formatPrice(lineKopecks(item) / 100, item.currency)}</strong>
             </article>
           );
         })}
@@ -133,15 +169,9 @@ export function CartPage({ eurRate, freeShippingFrom }: { eurRate: number | null
       <aside className={styles.summary}>
         <h2>Ваше замовлення</h2>
         <div className={styles.summaryRow}><span>Товари</span><strong>{formatPrice(total, "UAH")}</strong></div>
-        <div className={styles.summaryRow}>
-          <span>Доставка з Італії</span>
-          <strong>{delivery === null ? "Тимчасово недоступна" : delivery === 0 ? "Безкоштовно" : formatPrice(delivery, "UAH")}</strong>
-        </div>
-        {freeShippingFrom !== null && total < freeShippingFrom ? <p className={styles.lineMeta}>Ще {formatPrice(amountToFreeShipping(total, freeShippingFrom), "UAH")} у товарах — і доставка буде безкоштовною.</p> : null}
-        <p className={styles.lineMeta}>{delivery === 0 ? "Доставку з Італії та Новою поштою оплачує магазин." : "1,50 €/кг, мінімум 7 €. Доставка Новою поштою оплачена магазином."}</p>
-        <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-          <span>Разом</span><strong>{delivery === null ? "—" : formatPrice(total + delivery, "UAH")}</strong>
-        </div>
+        <Suspense fallback={<DeliverySkeleton />}>
+          <CartDelivery items={items} threshold={threshold} total={total} />
+        </Suspense>
         <Link className={styles.primary} href="/checkout">Оформити замовлення</Link>
       </aside>
     </div>

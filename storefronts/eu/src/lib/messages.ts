@@ -8,7 +8,8 @@ export const copy = {
   en: {
     language: "Language", shipping: "Delivery within Italy", shop: "Shop", cart: "Bag",
     headline: "Good things for every day.", intro: "Bags, travel accessories and smart essentials for wherever the day takes you.",
-    browse: "Explore the collection", collection: "The collection", emptyCatalog: "The shop is temporarily unavailable. Please try again shortly.",
+    browse: "Explore the collection", collection: "The collection", emptyCatalog: "No products are available right now.",
+    loadError: "We couldn’t load all product details.", loading: "Checking availability…",
     from: "From", add: "Add to bag", added: "Added to your bag", variants: "Options", soldOut: "Sold out",
     emptyCart: "Your bag is empty.", unavailable: "An item is no longer available.", quantity: "Quantity", remove: "Remove",
     subtotal: "Subtotal", checkout: "Checkout", checkoutClosed: "Online checkout will open soon.",
@@ -24,7 +25,8 @@ export const copy = {
   it: {
     language: "Lingua", shipping: "Consegna in Italia", shop: "Negozio", cart: "Carrello",
     headline: "Belle cose per tutti i giorni.", intro: "Borse, accessori da viaggio e oggetti pratici per accompagnarti ogni giorno.",
-    browse: "Esplora la collezione", collection: "La collezione", emptyCatalog: "Il negozio è temporaneamente indisponibile. Riprova tra poco.",
+    browse: "Esplora la collezione", collection: "La collezione", emptyCatalog: "Al momento non ci sono prodotti disponibili.",
+    loadError: "Non è stato possibile caricare tutti i dettagli dei prodotti.", loading: "Verifica della disponibilità…",
     from: "Da", add: "Aggiungi al carrello", added: "Aggiunto al carrello", variants: "Varianti", soldOut: "Esaurito",
     emptyCart: "Il tuo carrello è vuoto.", unavailable: "Un articolo non è più disponibile.", quantity: "Quantità", remove: "Rimuovi",
     subtotal: "Subtotale", checkout: "Cassa", checkoutClosed: "Gli acquisti online saranno presto disponibili.",
@@ -40,7 +42,8 @@ export const copy = {
   de: {
     language: "Sprache", shipping: "Lieferung innerhalb Italiens", shop: "Shop", cart: "Warenkorb",
     headline: "Schöne Dinge für jeden Tag.", intro: "Taschen, Reisezubehör und praktische Begleiter für deinen Alltag.",
-    browse: "Kollektion entdecken", collection: "Die Kollektion", emptyCatalog: "Der Shop ist vorübergehend nicht erreichbar. Bitte versuche es gleich noch einmal.",
+    browse: "Kollektion entdecken", collection: "Die Kollektion", emptyCatalog: "Derzeit sind keine Produkte verfügbar.",
+    loadError: "Einige Produktdaten konnten nicht geladen werden.", loading: "Verfügbarkeit wird geprüft…",
     from: "Ab", add: "In den Warenkorb", added: "Im Warenkorb", variants: "Varianten", soldOut: "Ausverkauft",
     emptyCart: "Dein Warenkorb ist leer.", unavailable: "Ein Artikel ist nicht mehr verfügbar.", quantity: "Menge", remove: "Entfernen",
     subtotal: "Zwischensumme", checkout: "Kasse", checkoutClosed: "Der Online-Kauf ist in Kürze verfügbar.",
@@ -56,7 +59,8 @@ export const copy = {
   fr: {
     language: "Langue", shipping: "Livraison en Italie", shop: "Boutique", cart: "Panier",
     headline: "De belles choses au quotidien.", intro: "Des sacs, des accessoires de voyage et des objets pratiques pour vous accompagner chaque jour.",
-    browse: "Découvrir la collection", collection: "La collection", emptyCatalog: "La boutique est momentanément indisponible. Réessayez dans quelques instants.",
+    browse: "Découvrir la collection", collection: "La collection", emptyCatalog: "Aucun produit disponible pour le moment.",
+    loadError: "Certaines informations sur les produits sont indisponibles.", loading: "Vérification de la disponibilité…",
     from: "À partir de", add: "Ajouter au panier", added: "Ajouté au panier", variants: "Variantes", soldOut: "Épuisé",
     emptyCart: "Votre panier est vide.", unavailable: "Un article n’est plus disponible.", quantity: "Quantité", remove: "Retirer",
     subtotal: "Sous-total", checkout: "Commander", checkoutClosed: "Les achats en ligne seront bientôt disponibles.",

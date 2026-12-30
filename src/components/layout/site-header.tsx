@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -67,7 +68,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <form className={styles.search} role="search" action="/catalog">
+        <Form className={styles.search} role="search" action="/catalog">
           <SearchIcon />
           <input
             type="search"
@@ -76,7 +77,7 @@ export function SiteHeader() {
             aria-label="Пошук по каталогу"
             autoComplete="off"
           />
-        </form>
+        </Form>
 
         <div className={styles.actions}>
           <Link

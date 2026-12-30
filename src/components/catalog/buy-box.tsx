@@ -46,7 +46,7 @@ export function BuyBox() {
       color: selected.color,
       size: selected.size,
       quantity: 1,
-      href: `/product/${encodeURIComponent(key)}`,
+      href: `/product/${encodeURIComponent(key)}?sku=${encodeURIComponent(selected.sku)}`,
       maxQuantity: sellableQuantity(selected),
       weight: selected.weight ?? null,
     });

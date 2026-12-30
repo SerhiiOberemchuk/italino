@@ -17,6 +17,24 @@ afterEach(() => {
 });
 
 describe("Google Ads", () => {
+  it("strips private receipt keys from configuration and both conversion events", async () => {
+    const original = window.location.href;
+    window.history.replaceState(null, "", "/order/secret?token=private");
+    try {
+      const gtag = vi.fn();
+      vi.stubGlobal("gtag",gtag);
+      const { configureOrderConversions, trackAdsConversion, trackEvent } = await loadAnalytics();
+      configureOrderConversions();
+      trackEvent("purchase",params);
+      trackAdsConversion(params);
+      expect(gtag).toHaveBeenCalledWith("config",expect.any(String),expect.objectContaining({send_page_view:false}));
+      for (const event of ["purchase","conversion"]) {
+        expect(gtag).toHaveBeenCalledWith("event",event,expect.objectContaining({ page_location:window.location.origin + "/order",page_referrer:"" }));
+      }
+      expect(JSON.stringify(gtag.mock.calls)).not.toMatch(/secret|private/);
+      expect(sendGAEvent).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", original); }
+  });
   it("configures the tag and sends the conversion to the Ads destination", async () => {
     vi.stubGlobal("gtag", vi.fn());
     const { configureGoogleAds, trackAdsConversion } = await loadAnalytics();

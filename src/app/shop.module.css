@@ -22,11 +22,12 @@
 .catalogResults { position: relative; min-width: 0; scroll-margin-top: 96px; }
 .resultsFrame { position: relative; }
 .resultsContent { transition: opacity .16s var(--ease); }
-.resultsFrame[data-pending] { animation: results-hold 0s linear .24s forwards; }
-.resultsFrame[data-pending] .resultsContent { opacity: .5; animation: results-conceal 0s linear .24s forwards; }
-.resultsPending { position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; animation: results-reveal .2s var(--ease) .24s forwards; }
-@keyframes results-hold { to { min-height: min(70vh, 640px); } }
-@keyframes results-conceal { to { visibility: hidden; } }
+.resultsFrame[data-pending] .resultsContent { opacity: .5; }
+.resultsFrame:has(> .resultsPending) { min-height: min(70vh, 640px); }
+.resultsContent:has(+ .resultsPending) { visibility: hidden; }
+.resultsPending { position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; animation: results-reveal .2s var(--ease) forwards; }
+.skeletonGrid { grid-auto-rows: 1fr; }
+.skeletonTile { border-radius: 18px; background: #f4f4f2; }
 @keyframes results-reveal { to { opacity: 1; } }
 .resultsCount { margin-bottom: 16px; color: var(--ink-70); line-height: 1.6; font-variant-numeric: tabular-nums; }
 .emptyAction { margin-top: 18px; color: var(--ink); }

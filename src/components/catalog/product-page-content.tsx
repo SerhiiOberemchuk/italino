@@ -1,9 +1,10 @@
+import { schemaAvailability, storeVariant } from "@/lib/catalog/store-variant";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BuyBox } from "@/components/catalog/buy-box";
 import { ProductGallery, ProductGallerySkeleton } from "@/components/catalog/product-gallery";
 import { VariantSelectionProvider } from "@/components/catalog/variant-selection";
-import { galleryFor, isPurchasable, variantAxes } from "@/lib/catalog/variants";
+import { galleryFor } from "@/lib/catalog/variants";
 import type { CrmProduct } from "@/lib/crm/types";
 import { getFreeShippingThreshold } from "@/lib/crm/catalog";
 import { formatThreshold } from "@/lib/shipping/free-shipping";
@@ -28,31 +29,15 @@ function externalUrl(value: string): string | null {
   }
 }
 
-/**
- * Наявність для Google — те саме правило, що й у кнопки «У кошик»: артикул,
- * який не можна купити, не видається за передзамовлення. Купити можна, але не
- * зі складу (під замовлення, передзамовлення) — PreOrder, як і було.
- */
-function schemaAvailability(variant: CrmProduct): string {
-  if (!isPurchasable(variant)) {
-    return variant.availability === "discontinued" ? "https://schema.org/Discontinued" : "https://schema.org/OutOfStock";
-  }
-  return variant.availability === "in_stock" ? "https://schema.org/InStock" : "https://schema.org/PreOrder";
-}
-
 function attributeLinkLabel(name: string): string {
   return name.toLocaleLowerCase("uk").includes("техніч") ? "Технічний лист" : "Відкрити посилання";
 }
 
-type Variants = Promise<CrmProduct[]>;
+type Variants = CrmProduct[];
 
-async function ProductCrumb({ variants }: { variants: Variants }) {
-  return <span>{(await variants)[0].name}</span>;
-}
-
-async function ProductTitle({ variants, skuPage }: { variants: Variants; skuPage: boolean | Promise<boolean> }) {
-  const lead = (await variants)[0];
-  const variantLabel = (await skuPage) ? [lead.color, lead.size].filter(Boolean).join(" · ") : "";
+function ProductTitle({ variants, skuPage }: { variants: Variants; skuPage: boolean }) {
+  const lead = variants[0];
+  const variantLabel = (skuPage) ? [lead.color, lead.size].filter(Boolean).join(" · ") : "";
   return (
     <>
       <p className={styles.brand}>{lead.brand?.name}</p>
@@ -62,8 +47,8 @@ async function ProductTitle({ variants, skuPage }: { variants: Variants; skuPage
   );
 }
 
-async function ProductSpecs({ variants }: { variants: Variants }) {
-  const lead = (await variants)[0];
+function ProductSpecs({ variants }: { variants: Variants }) {
+  const lead = variants[0];
   const attributes = lead.attributes ?? [];
   return (
     <>
@@ -96,123 +81,78 @@ async function FreeShippingNote() {
   return <><br />Доставка з Італії: 1,50 €/кг, мінімум 7 €. {freeFrom !== null ? `Від ${formatThreshold(freeFrom)} у товарах доставка безкоштовна. ` : ""}Нову пошту оплачуємо ми.</>;
 }
 
-async function ProductJsonLd({ variants: variantsPromise, skuPage }: { variants: Variants; skuPage: boolean | Promise<boolean> }) {
-  const allVariants = await variantsPromise;
-  // Google вимагає `offers` у кожного варіанта ProductGroup, тож артикул без
-  // ціни в розмітку не йде. Модель, де ціни немає ніде, лишається без розмітки:
-  // неповна дає критичну помилку в Search Console замість картки товару.
-  const variants = allVariants.filter((variant) => variant.price !== null);
-  if (!variants.length) return null;
-
-  const lead = allVariants[0];
-  const axes = variantAxes(variants);
-  const offerPolicies = offerPolicyReferences(publicSiteUrl());
-
-  if (await skuPage) {
-    const variant = variants[0];
-    const url = variant.sku ? new URL(`/product/sku/${encodeURIComponent(variant.sku)}`, publicSiteUrl()).toString() : undefined;
-    const jsonLd = {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: variant.name,
-      description: variant.description,
-      sku: variant.sku,
-      color: variant.color ?? undefined,
-      size: variant.size ?? undefined,
-      brand: variant.brand?.name ? { "@type": "Brand", name: variant.brand.name } : undefined,
-      image: galleryFor(allVariants, variant),
-      offers: {
-        "@type": "Offer",
-        priceCurrency: variant.currency,
-        price: variant.price,
-        availability: schemaAvailability(variant),
-        url,
-        ...offerPolicies,
-      },
-    };
-    return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />;
-  }
-
-  // ProductGroup, а не Product: модель — це кілька офіційних артикулів
-  // (`hasVariant`), і саме так CRM зберігає її — один рядок на «колір × розмір».
+function ProductSkuJsonLd({ variants: allVariants }: { variants: Variants }) {
+  const variant = allVariants.find((row) => row.price !== null);
+  if (!variant) return null;
+  const siteUrl = publicSiteUrl();
+  const offerPolicies = offerPolicyReferences(siteUrl);
+  const url = variant.sku ? new URL(`/product/sku/${encodeURIComponent(variant.sku)}`, siteUrl).toString() : undefined;
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "ProductGroup",
-    name: lead.name,
-    description: lead.description,
-    productGroupID: lead.productGroupId ?? lead.id,
-    brand: lead.brand?.name ? { "@type": "Brand", name: lead.brand.name } : undefined,
-    variesBy: [
-      ...(axes.colors.length > 0 ? ["https://schema.org/color"] : []),
-      ...(axes.hasSizes ? ["https://schema.org/size"] : []),
-    ],
-    hasVariant: variants.map((variant) => ({
-      "@type": "Product",
-      name: variant.name,
-      sku: variant.sku ?? undefined,
-      color: variant.color ?? undefined,
-      size: variant.size ?? undefined,
-      // Та сама галерея, що й на сторінці: артикул без власних фото бере фото
-      // сусіднього розміру, а не лишає `image` порожнім.
-      image: galleryFor(allVariants, variant),
-      offers: {
-        "@type": "Offer",
-        priceCurrency: variant.currency,
-        price: variant.price,
-        availability: schemaAvailability(variant),
-        url: variant.sku ? new URL(`/product/${encodeURIComponent(lead.productGroupId ?? lead.id)}?sku=${encodeURIComponent(variant.sku)}`, publicSiteUrl()).toString() : undefined,
-        ...offerPolicies,
-      },
-    })),
+    "@type": "Product",
+    name: variant.name,
+    description: variant.description,
+    sku: variant.sku,
+    color: variant.color ?? undefined,
+    size: variant.size ?? undefined,
+    brand: variant.brand?.name ? { "@type": "Brand", name: variant.brand.name } : undefined,
+    image: galleryFor(allVariants, variant),
+    offers: {
+      "@type": "Offer",
+      priceCurrency: variant.currency,
+      price: variant.price,
+      availability: schemaAvailability(variant),
+      url,
+      ...offerPolicies,
+    },
   };
-
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />;
 }
 
-/**
- * Структура сторінки — крихти, сітка, блок доставки — віддається одразу.
- * Усе, що залежить від моделі, чекає на спільний проміс варіантів у власному
- * `<Suspense>` зі скелетоном тієї самої геометрії.
- */
-export function ProductPageContent({ variants, skuPage = false }: { variants: Variants; skuPage?: boolean | Promise<boolean> }) {
+function groupSchema(lead: CrmProduct) {
+  const siteUrl = publicSiteUrl();
+  return {
+    description: lead.description,
+    brand: lead.brand?.name,
+    urlPrefix: new URL(`/product/${encodeURIComponent(lead.productGroupId ?? lead.id)}?sku=`, siteUrl).href,
+    offerPolicies: offerPolicyReferences(siteUrl),
+  };
+}
+
+/** Та сама сітка для першого кадру й готового товару. Межа сторінки обробляє
+ * notFound один раз, до передачі даних у клієнтський компонент. */
+export function ProductPageContent({ variants, skuPage = false }: { variants?: Variants; skuPage?: boolean }) {
+  const grid = (
+    <div className={styles.product}>
+      {variants ? <Suspense fallback={<ProductGallerySkeleton />}><ProductGallery /></Suspense>
+        : <ProductGallerySkeleton />}
+      <section className={styles.details}>
+        {variants ? <ProductTitle variants={variants} skuPage={skuPage} /> : <ProductTitleSkeleton />}
+        {variants ? <Suspense fallback={<BuyBoxSkeleton />}><BuyBox /></Suspense> : <BuyBoxSkeleton />}
+        <div className={styles.infoBox}>
+          <strong>Найближча відправка — <NextDispatchDate fallback={SCHEDULE_COPY.dispatchOn} />.</strong><br />
+          Отримання Новою Поштою — {SCHEDULE_COPY.transit} після відправки, зазвичай {SCHEDULE_COPY.arrivalOn}.
+          {variants ? <Suspense fallback={null}><FreeShippingNote /></Suspense>
+            : <><br /><Skeleton width="84%" /><br /><Skeleton width="55%" /></>}
+        </div>
+        {variants ? <ProductSpecs variants={variants} /> : <ProductSpecsSkeleton />}
+      </section>
+    </div>
+  );
   return (
-    <main className={`wrap ${styles.page}`}>
+    <main className={`wrap ${styles.page}`} aria-busy={!variants || undefined}>
       <nav className={styles.crumbs} aria-label="Навігаційний шлях">
         <Link href="/">Головна</Link><span aria-hidden="true">/</span>
         <Link href="/catalog">Каталог</Link><span aria-hidden="true">/</span>
-        <Suspense fallback={<Skeleton width="16em" />}>
-          <ProductCrumb variants={variants} />
-        </Suspense>
+        {variants ? <span>{variants[0].name}</span> : <Skeleton width="16em" />}
       </nav>
-
-      <VariantSelectionProvider variants={variants}>
-        <div className={styles.product}>
-          <Suspense fallback={<ProductGallerySkeleton />}>
-            <ProductGallery />
-          </Suspense>
-
-          <section className={styles.details}>
-            <Suspense fallback={<ProductTitleSkeleton />}>
-              <ProductTitle variants={variants} skuPage={skuPage} />
-            </Suspense>
-            <Suspense fallback={<BuyBoxSkeleton />}>
-              <BuyBox />
-            </Suspense>
-            <div className={styles.infoBox}>
-              <strong>Найближча відправка — <NextDispatchDate fallback={SCHEDULE_COPY.dispatchOn} />.</strong><br />
-              Отримання Новою Поштою — {SCHEDULE_COPY.transit} після відправки, зазвичай {SCHEDULE_COPY.arrivalOn}.
-              <FreeShippingNote />
-            </div>
-            <Suspense fallback={<ProductSpecsSkeleton />}>
-              <ProductSpecs variants={variants} />
-            </Suspense>
-          </section>
-        </div>
-      </VariantSelectionProvider>
-
-      <Suspense fallback={null}>
-        <ProductJsonLd variants={variants} skuPage={skuPage} />
-      </Suspense>
+      {variants
+        ? <VariantSelectionProvider
+            variants={variants.map((row) => storeVariant(row))}
+            schema={skuPage ? undefined : groupSchema(variants[0])}
+          >{grid}</VariantSelectionProvider>
+        : grid}
+      {variants && skuPage ? <ProductSkuJsonLd variants={variants} /> : null}
     </main>
   );
 }

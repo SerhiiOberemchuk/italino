@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { categoryKey, findCategory } from "@/lib/catalog/categories";
-import { getStoreCategories } from "@/lib/crm/catalog";
+import { catalogCategories } from "../dictionaries";
 import { catalogCanonical } from "@/lib/seo/catalog-url";
 import { CatalogResults, CatalogResultsSlot } from "../catalog-results";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/catalog/[category]">): Promise<Metadata> {
   const [{ category: key }, query] = await Promise.all([params, searchParams]);
-  const category = findCategory(await getStoreCategories(), key);
+  const category = findCategory(await catalogCategories(), key);
   if (!category) return {};
   return {
     title: category.name,
@@ -18,7 +18,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/cat
 
 async function CategoryResults({ params, searchParams }: PageProps<"/catalog/[category]">) {
   const [{ category: key }, query] = await Promise.all([params, searchParams]);
-  const category = findCategory(await getStoreCategories(), key);
+  const category = findCategory(await catalogCategories(), key);
   if (!category) notFound();
 
   return (

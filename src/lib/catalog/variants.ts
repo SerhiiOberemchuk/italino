@@ -1,4 +1,4 @@
-import type { CrmProduct } from "@/lib/crm/types";
+import type { StoreVariant } from "./store-variant";
 import { formatRestockDate } from "@/lib/format";
 import { sortSizes } from "@/lib/catalog/product-cards";
 
@@ -18,14 +18,14 @@ export const LOW_STOCK_THRESHOLD = 5;
  * Скільки одиниць можна продати: `availableQuantity` (залишок мінус резерв,
  * не менше 0); для старішої CRM без цього поля — `stock`; null — облік не ведеться.
  */
-export function sellableQuantity(product: CrmProduct): number | null {
+export function sellableQuantity(product: Pick<StoreVariant, "stock" | "availableQuantity">): number | null {
   if (typeof product.availableQuantity === "number") return Math.max(0, product.availableQuantity);
   if (typeof product.stock === "number") return Math.max(0, product.stock);
   return null;
 }
 
 /** Той самий критерій «можна додати в кошик», що й у BuyBox. */
-export function isPurchasable(product: CrmProduct): boolean {
+export function isPurchasable(product: StoreVariant): boolean {
   return Boolean(
     product.sku
     && product.price !== null
@@ -34,13 +34,13 @@ export function isPurchasable(product: CrmProduct): boolean {
   );
 }
 
-function sellableLeft(product: CrmProduct): boolean {
+function sellableLeft(product: StoreVariant): boolean {
   const sellable = sellableQuantity(product);
   return sellable === null || sellable > 0;
 }
 
 /** Підпис наявності на сторінці товару. */
-export function availabilityLabel(product: CrmProduct): string {
+export function availabilityLabel(product: StoreVariant): string {
   if (!isPurchasable(product)) {
     return product.expectedRestockDate
       ? `Немає в наявності · очікується ${formatRestockDate(product.expectedRestockDate)}`
@@ -64,7 +64,7 @@ export type VariantAxes = {
  * артикул (решта показуються тьмяними, але не заблокованими — фото й розміри
  * все одно варто побачити).
  */
-export function variantAxes(variants: readonly CrmProduct[]): VariantAxes {
+export function variantAxes(variants: readonly StoreVariant[]): VariantAxes {
   const colors: VariantAxes["colors"] = [];
   const seen = new Set<string>();
 
@@ -91,10 +91,10 @@ export function variantAxes(variants: readonly CrmProduct[]): VariantAxes {
  * знайдений — обрати його однаково не можна, а показати розмір потрібно).
  */
 export function sizesForColor(
-  variants: readonly CrmProduct[],
+  variants: readonly StoreVariant[],
   color: string | null,
 ): { size: string; sku: string; available: boolean }[] {
-  const bySize = new Map<string, CrmProduct[]>();
+  const bySize = new Map<string, StoreVariant[]>();
 
   for (const variant of variants) {
     if (!variant.size) continue;
@@ -105,7 +105,7 @@ export function sizesForColor(
   }
 
   return sortSizes(bySize.keys()).map((size) => {
-    const rows = bySize.get(size) as CrmProduct[];
+    const rows = bySize.get(size) as StoreVariant[];
     const purchasableRow = rows.find(isPurchasable);
     const chosen = purchasableRow ?? rows[0];
     return { size, sku: chosen.sku ?? "", available: Boolean(purchasableRow) };
@@ -124,9 +124,9 @@ export function sizesForColor(
  * всіх варіантах моделі — так само обирається розмір, коли кольору не існує.
  */
 export function pickVariant(
-  variants: readonly CrmProduct[],
+  variants: readonly StoreVariant[],
   selection: { sku?: string | null; color?: string | null; size?: string | null },
-): CrmProduct {
+): StoreVariant {
   if (selection.sku) {
     const bySku = variants.find((variant) => variant.sku === selection.sku);
     if (bySku) return bySku;
@@ -154,7 +154,7 @@ export function pickVariant(
  * самого кольору → об'єднання фото всіх варіантів (щоб картка не лишилась
  * зовсім без фото через прогалину в даних постачальника).
  */
-export function galleryFor(variants: readonly CrmProduct[], selected: CrmProduct): string[] {
+export function galleryFor(variants: readonly StoreVariant[], selected: StoreVariant): string[] {
   const own = selected.images.map((image) => image.url);
   if (own.length) return own;
 

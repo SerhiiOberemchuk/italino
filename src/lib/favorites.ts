@@ -53,7 +53,6 @@ export const useFavoritesStore = create<FavoritesStore>()(
       skipHydration: true,
       partialize: (state) => ({ items: state.items }),
       migrate: (persisted) => ({ items: validFavorites((persisted as { items?: unknown } | null)?.items) }),
-      onRehydrateStorage: () => (state) => state?.markHydrated(),
     },
   ),
 );

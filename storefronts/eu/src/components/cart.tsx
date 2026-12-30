@@ -2,52 +2,94 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
-import type { Variant } from "../lib/catalog";
-import type { Policy } from "../lib/checkout-settings";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { beginAttempt, pendingAttempt, type CartQuote, type RecoveredOrder } from "../lib/cart";
 import { copy, money, type Locale } from "../lib/messages";
-import { updateBag, useBag } from "./bag";
+import { confirmOrder, updateBag, useBag } from "./bag";
 
-type CheckoutDetails = { shippingCents: number; delivery: string; policies: Policy; seller: string };
+async function loadCart(locale: Locale, skus: string[], signal?: AbortSignal) {
+  const pendingId = pendingAttempt()?.id;
+  if (!skus.length && !pendingId) return { variants: [] } as CartQuote;
+  const response = await fetch("/api/cart", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale, skus, pendingId }), signal,
+  });
+  if (!response.ok) throw new Error("Cart unavailable");
+  const result = await response.json() as CartQuote | RecoveredOrder;
+  if (signal?.aborted) return;
+  if ("order" in result) {
+    if (pendingId) confirmOrder(pendingId, result.cancelled);
+    window.location.assign(result.order);
+    return;
+  }
+  return result;
+}
 
-export function Cart({ locale, variants, checkout }: { locale: Locale; variants: Variant[]; checkout?: CheckoutDetails }) {
+export function Cart({ locale }: { locale: Locale }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const attempt = useRef<{ body: string; id: string } | null>(null);
-  const items = useBag().map((line) => ({ ...line, variant: variants.find(({ sku }) => sku === line.sku) }));
+  const submitting = useRef(false);
+  const bag = useBag();
+  const [version, setVersion] = useState(0);
+  const key = JSON.stringify([locale, version, bag.map(({ sku }) => sku).sort()]);
+  const [result, setResult] = useState<{ key: string; data?: CartQuote }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const [, , skus] = JSON.parse(key) as [Locale, number, string[]];
+    loadCart(locale, skus, controller.signal).then((data) => {
+      if (data && !controller.signal.aborted) setResult({ key, data });
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult({ key });
+    });
+    return () => controller.abort();
+  }, [key, locale]);
+  const quote = result?.key === key ? result.data : undefined;
+  const checkout = quote?.checkout;
+  const items = bag.map((line) => ({ ...line, variant: quote?.variants.find(({ sku }) => sku === line.sku) }));
   const t = copy[locale];
   const subtotal = items.reduce((total, { quantity, variant }) => total + quantity * (variant?.cents ?? 0), 0);
   const changed = items.some(({ quantity, variant }) => !variant || quantity > variant.available);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !checkout || changed) return;
+    if (submitting.current || !checkout || changed || !items.length) return;
     const form = new FormData(event.currentTarget);
     const payload = {
       locale, shippingCents: checkout.shippingCents,
       items: items.map(({ sku, quantity, variant }) => ({ sku, quantity, cents: variant?.cents })),
       customer: Object.fromEntries(form.entries()),
     };
-    const body = JSON.stringify(payload);
-    if (attempt.current?.body !== body) attempt.current = { body, id: `italino-eu-${crypto.randomUUID()}` };
+    submitting.current = true;
     setBusy(true); setError("");
     try {
+      const previous = pendingAttempt();
+      if (previous && JSON.stringify(previous.lines) !== JSON.stringify(bag)) {
+        // Resolve an ambiguous response against its original bag snapshot
+        // before replacing it with a changed set of lines.
+        if (!await loadCart(locale, [])) return;
+      }
+      const attempt = beginAttempt(bag);
       const response = await fetch("/api/checkout", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, id: attempt.current.id }) });
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ...attempt }) });
       if (!response.ok) { setError(response.status === 409 ? t.changed : t.error); return; }
-      const { order, payment }: { order: string; payment?: string } = await response.json();
+      const { order, payment, cancelled } = await response.json() as RecoveredOrder & { payment?: string };
+      if (order !== `/${locale}/order/${attempt.id}`) throw new Error("Unexpected order");
+      confirmOrder(attempt.id, cancelled);
       // Зберігаємо адресу замовлення в історії, щоб можна було відновити оплату.
       window.history.replaceState(null, "", order);
       window.location.assign(payment ?? order);
     } catch { setError(t.error); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   }
 
   return <div className="summary">
     <h1>{t.cart}</h1>
-    {items.length === 0 ? <p>{t.emptyCart}</p> : <>
+    {result?.key !== key ? <p role="status">{t.loading}</p>
+      : !quote ? <p role="alert">{t.loadError} <button type="button" className="text-button"
+        onClick={() => setVersion((value) => value + 1)}>{t.retry}</button></p>
+      : items.length === 0 ? <p>{t.emptyCart}</p> : <>
       <ul className="lines">{items.map(({ sku, quantity, variant }) => <li className="line" key={sku}>
-        {variant?.images[0] && <Image src={variant.images[0]} width={64} height={64} alt="" />}
+        {variant?.image && <Image src={variant.image} width={64} height={64} alt="" />}
         <div className="line-title"><strong>{variant?.name ?? sku}</strong>
           <p>{variant?.color}</p>
           {variant && variant.available >= quantity

@@ -7,7 +7,28 @@ import {
   type NovaPoshtaWarehouse,
   type NovaPoshtaWarehousePage,
 } from "@/lib/shipping/nova-poshta";
-import { crmGet } from "./client";
+import { crmGet, CrmError } from "./client";
+
+function directoryRows(data: unknown) {
+  if (!Array.isArray(data)) throw new CrmError("INVALID_DIRECTORY");
+  return data.map((item: unknown) => {
+    if (!item || typeof item !== "object" || !("label" in item) || !("ref" in item)
+      || typeof item.label !== "string" || !item.label.trim()
+      || typeof item.ref !== "string" || !item.ref.trim()) {
+      // A damaged reply must not be cached as a legitimate empty search.
+      throw new CrmError("INVALID_DIRECTORY");
+    }
+    return { label: item.label, ref: item.ref, raw: item };
+  });
+}
+
+export function directoryErrorResponse(error: unknown, fallback: string) {
+  if (error instanceof CrmError && error.status === 429) {
+    return Response.json({ error: "Забагато запитів. Спробуйте за хвилину." }, { status: 429 });
+  }
+  const unavailable = error instanceof CrmError && (error.status >= 500 || error.code === "CONNECTION_FAILED");
+  return Response.json({ error: fallback }, { status: unavailable ? 503 : 502 });
+}
 
 /*
  * Довідники Нової Пошти живуть за адаптером CRM і мають ліміт 120 запитів на
@@ -20,16 +41,14 @@ import { crmGet } from "./client";
  */
 
 export async function searchCities(query: string): Promise<NovaPoshtaCity[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife("days");
   cacheTag("shipping", "np-cities");
 
   const result = await crmGet<{ data?: unknown }>("carriers/nova_poshta/cities", { q: query });
-  if (!Array.isArray(result.data)) return [];
-  return result.data.filter((city): city is NovaPoshtaCity => {
-    const candidate = city as Partial<NovaPoshtaCity>;
-    return typeof candidate.label === "string" && typeof candidate.ref === "string";
-  });
+  return directoryRows(result?.data).map(({ label, ref, raw }) => ({
+    label, ref, settlementRef: "settlementRef" in raw && typeof raw.settlementRef === "string" ? raw.settlementRef : "",
+  }));
 }
 
 /*
@@ -43,20 +62,22 @@ export async function searchWarehouses(
   cityRef: string,
   query: string,
 ): Promise<NovaPoshtaWarehousePage> {
-  "use cache";
-  cacheLife("days");
+  "use cache: remote";
+  if (query) cacheLife("hours");
+  else cacheLife("days");
   cacheTag("shipping", "np-warehouses");
 
   const result = await crmGet<{ data?: unknown; pagination?: { total?: unknown } }>(
     "carriers/nova_poshta/warehouses",
     { cityRef, perPage: SUGGESTION_LIMIT, q: query || undefined },
   );
-  const items = Array.isArray(result.data)
-    ? result.data.filter((warehouse): warehouse is NovaPoshtaWarehouse => {
-        const candidate = warehouse as Partial<NovaPoshtaWarehouse>;
-        return typeof candidate.label === "string" && typeof candidate.ref === "string";
-      })
-    : [];
+  const items = directoryRows(result?.data).map(({ label, ref, raw }): NovaPoshtaWarehouse => ({
+    label, ref, number: "number" in raw && typeof raw.number === "string" ? raw.number : "",
+  }));
   const total = result.pagination?.total;
-  return { items, total: typeof total === "number" ? total : items.length };
+  if (total === undefined) return { items, total: items.length };
+  if (typeof total !== "number" || !Number.isSafeInteger(total) || total < items.length) {
+    throw new CrmError("INVALID_DIRECTORY");
+  }
+  return { items, total };
 }

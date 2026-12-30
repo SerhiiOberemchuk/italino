@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Onest, Playfair_Display } from "next/font/google";
+import { Onest } from "next/font/google";
 // Глобальні стилі — до компонентів: їхні CSS-модулі мають перекривати глобальні.
 import "./globals.css";
 import Script from "next/script";
@@ -14,14 +14,6 @@ import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
 import { publicSiteUrl } from "@/lib/site-url";
 import { STORE } from "@/lib/store";
 import { merchantPolicies } from "@/lib/seo/merchant-policies";
-
-// Display: високий контраст штрихів у дусі італійських дідонів (Bodoni), з повною українською кирилицею.
-const display = Playfair_Display({
-  subsets: ["latin", "cyrillic"],
-  style: ["normal", "italic"],
-  variable: "--font-playfair",
-  display: "swap",
-});
 
 // Body/UI: нейтральний сучасний гротеск, не сперечається із заголовками.
 const body = Onest({
@@ -81,7 +73,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="uk" className={`${display.variable} ${body.variable}`}>
+    <html lang="uk" className={body.variable}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd).replace(/</g, "\\u003c") }} />
         <StoreHydrator />

@@ -1,4 +1,4 @@
-import { searchWarehouses } from "@/lib/crm/shipping";
+import { directoryErrorResponse, searchWarehouses } from "@/lib/crm/shipping";
 import { allowRequest, clientKey } from "@/lib/rate-limit";
 
 /**
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   try {
     const page = await searchWarehouses(cityRef, query);
     return Response.json({ warehouses: page.items, total: page.total });
-  } catch {
-    return Response.json({ error: "Не вдалося завантажити відділення." }, { status: 502 });
+  } catch (error) {
+    return directoryErrorResponse(error, "Не вдалося завантажити відділення.");
   }
 }

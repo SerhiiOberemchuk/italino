@@ -1,29 +1,26 @@
 import type { CartItem } from "@/lib/cart-item";
 import { sellableQuantity } from "@/lib/catalog/variants";
-import { getStoreProductBySku } from "@/lib/crm/catalog";
+import { getCartProducts } from "@/lib/crm/cart-products";
+import { CrmError } from "@/lib/crm/client";
 import { allowRequest, clientKey } from "@/lib/rate-limit";
 
 const UNAVAILABLE = ["out_of_stock", "discontinued"];
 
-/** Попередня звірка кошика. Кешований зріз каталогу тут доречний — це ще не замовлення. */
+/** Попередня звірка кошика. На оформленні сервер заново читає кожен SKU та вагу. */
 export async function POST(request: Request) {
   if (!allowRequest(`cart:${clientKey(request)}`, 60)) {
     return Response.json({ error: "Забагато запитів. Спробуйте за хвилину." }, { status: 429 });
   }
   try {
-    const body = await request.json() as { items?: { sku?: unknown; quantity?: unknown }[] };
-    if (!Array.isArray(body.items) || body.items.length > 100) {
+    const body = await request.json().catch(() => null) as { items?: { sku?: unknown; quantity?: unknown; href?: unknown; weight?: unknown }[] } | null;
+    if (!Array.isArray(body?.items) || body.items.length > 100 || body.items.some((line) => !line || typeof line.sku !== "string")) {
       return Response.json({ error: "Некоректний кошик." }, { status: 400 });
     }
     const normalized = body.items.map((line) => ({
       sku: typeof line.sku === "string" ? line.sku.slice(0, 120) : "",
-      requested: Number(line.quantity),
+      requested: Number(line.quantity), href: line.href, weight: line.weight,
     }));
-    const uniqueSkus = [...new Set(normalized.flatMap((line) => line.sku ? [line.sku] : []))];
-    const products = new Map(
-      (await Promise.all(uniqueSkus.map(async (sku) => [sku, await getStoreProductBySku(sku)] as const)))
-        .filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== null),
-    );
+    const products = await getCartProducts(normalized);
     const items: CartItem[] = normalized.flatMap(({ sku, requested }) => {
       const product = products.get(sku);
       if (
@@ -56,7 +53,8 @@ export async function POST(request: Request) {
       }];
     });
     return Response.json({ items });
-  } catch {
-    return Response.json({ error: "Не вдалося перевірити кошик." }, { status: 400 });
+  } catch (error) {
+    const status = error instanceof CrmError && error.status === 429 ? 429 : 503;
+    return Response.json({ error: "Не вдалося перевірити кошик." }, { status });
   }
 }

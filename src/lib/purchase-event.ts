@@ -11,7 +11,7 @@ export const PURCHASE_SENT_PREFIX = "italino:purchase:";
  * товарів, включно з розподіленою між ними вартістю доставки з Італії.
  */
 function transactionParams(order: StoreOrderStatus): ConversionParams {
-  return { transaction_id: order.orderId, value: Number(order.totalAmount), currency: "UAH" };
+  return { transaction_id: order.transactionId, value: Number(order.totalAmount), currency: "UAH" };
 }
 
 /**
@@ -36,20 +36,21 @@ export function trackPurchaseOnce(
   storage: StorageLike | null,
   track: (name: string, params: PurchaseParams) => boolean,
   trackConversion: (params: ConversionParams) => void,
-): boolean {
-  if (order.paymentStatus !== "paid" || order.currency !== "UAH") return false;
-  const key = `${PURCHASE_SENT_PREFIX}${order.orderId}`;
+): "sent" | "skip" | "retry" {
+  if (order.paymentStatus !== "paid" || order.currency !== "UAH" || !order.transactionId ||
+    order.orderStatus === "cancelled" || order.orderStatus === "refunded") return "skip";
+  const key = `${PURCHASE_SENT_PREFIX}${order.transactionId}`;
   try {
-    if (storage?.getItem(key)) return false;
+    if (storage?.getItem(key) || storage?.getItem(`${PURCHASE_SENT_PREFIX}${order.orderId}`)) return "skip";
   } catch {
     // Без сховища захищатися від повтору нічим; краще один зайвий раз, ніж жодного.
   }
-  if (!track("purchase", purchaseParams(order))) return false;
+  if (!track("purchase", purchaseParams(order))) return "retry";
   trackConversion(transactionParams(order));
   try {
     storage?.setItem(key, "1");
   } catch {
     // див. вище
   }
-  return true;
+  return "sent";
 }

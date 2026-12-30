@@ -41,7 +41,7 @@
   --skeleton: rgb(20 17 15 / 0.07);
   --skeleton-shine: rgb(255 255 255 / 0.55);
 
-  /* Шрифти (змінні --font-playfair / --font-onest задає next/font у layout) */
+  /* Змінну --font-onest задає next/font у layout. */
   --font-display: var(--font-onest), system-ui, sans-serif;
   --font-body: var(--font-onest), system-ui, -apple-system, "Segoe UI", sans-serif;
 

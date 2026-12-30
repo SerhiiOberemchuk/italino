@@ -4,7 +4,7 @@ import Image from "next/image";
 import { ViewTransition } from "react";
 import Link from "next/link";
 import { HeartIcon } from "@/components/ui/icons";
-import { QuickAdd } from "@/components/catalog/quick-add";
+import { QuickAdd, QuickAddProvider } from "@/components/catalog/quick-add";
 import { rememberProductPreview } from "@/components/catalog/product-transition-preview";
 import { productTransitionName } from "@/lib/catalog/transition-name";
 import { swatchColor } from "@/lib/catalog/colors";
@@ -14,6 +14,15 @@ import { formatPrice } from "@/lib/format";
 import styles from "./product-card.module.css";
 
 const SWATCH_LIMIT = 6;
+
+/** Один масив у RSC замість окремого запису компонента для кожної картки. */
+export function ProductCards({ products }: { products: ProductCardModel[] }) {
+  return (
+    <QuickAddProvider>
+      {products.map((product) => <ProductCard key={product.id} product={product} />)}
+    </QuickAddProvider>
+  );
+}
 
 export function ProductCard({ product }: { product: ProductCardModel }) {
   const isFavorite = useIsFavorite(product.id);

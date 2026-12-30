@@ -16,17 +16,19 @@ export function StoreHydrator() {
      * такому разі викликає onRehydrateStorage без стану, і вітрина назавжди
      * лишилася б на скелетонах.
      */
-    async function hydrate(rehydrate: () => Promise<void> | void, markHydrated: () => void) {
+    async function hydrate(rehydrate: () => Promise<void> | void, getState: () => { hydrated: boolean; markHydrated: () => void }) {
+      if (getState().hydrated) return;
       try {
         await rehydrate();
       } catch {
         // localStorage недоступний — працюємо з порожнім станом.
       }
-      markHydrated();
+      const state = getState();
+      if (!state.hydrated) state.markHydrated();
     }
 
-    void hydrate(() => useCartStore.persist.rehydrate(), useCartStore.getState().markHydrated);
-    void hydrate(() => useFavoritesStore.persist.rehydrate(), useFavoritesStore.getState().markHydrated);
+    void hydrate(() => useCartStore.persist.rehydrate(), useCartStore.getState);
+    void hydrate(() => useFavoritesStore.persist.rehydrate(), useFavoritesStore.getState);
   }, []);
 
   return null;

@@ -4,6 +4,7 @@ import { CrmError } from "../../../../lib/catalog";
 import { checkoutSettings } from "../../../../lib/checkout-settings";
 import { copy, isLocale } from "../../../../lib/messages";
 import { orderIdPattern, orderStatus } from "../../../../lib/orders";
+import { ConfirmOrder } from "../../../../components/bag";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Italino Europe" };
@@ -19,6 +20,7 @@ export default async function OrderPage({ params }: { params: Promise<{ lang: st
     if (error instanceof CrmError && error.status === 404) notFound();
   }
   return <main className="wrap spacing"><div className="summary">
+    {status && <ConfirmOrder id={id} cancelled={status.cancelled} />}
     <h1>{t.received}</h1>
     <p>{status ? status.cancelled ? t.cancelled : status.paid ? t.paid : t.pending : t.error}</p>
     {status && !status.paid && !status.cancelled &&

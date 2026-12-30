@@ -32,7 +32,9 @@ export async function crm<T>(path: string, options?: { body?: object; fresh?: bo
     body: write ? JSON.stringify(options.body) : undefined,
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
-    ...(write || options?.fresh ? { cache: "no-store" } : { next: { revalidate: 120 } }),
+    ...(write || options?.fresh || options?.checkout
+      ? { cache: "no-store" as const }
+      : { cache: "force-cache" as const, next: { revalidate: 120 } }),
   });
   if (!response.ok) throw new CrmError(response.status);
   return response.json() as Promise<T>;
@@ -45,8 +47,19 @@ export class CrmError extends Error {
 export async function productVariant(sku: string, locale: Locale, fresh = false): Promise<Variant | null> {
   const model = assortment.find((entry) => entry.skus.includes(sku));
   if (!model) return null;
-  const { data } = await crm<{ data: CrmProduct }>(`products/sku/${encodeURIComponent(sku)}`, { fresh });
-  if (data.sku !== sku || data.status !== "active" || !data.storefrontVisible) return null;
+  let data: CrmProduct;
+  try {
+    ({ data } = await crm<{ data: CrmProduct }>(`products/sku/${encodeURIComponent(sku)}`, { fresh }));
+  } catch (error) {
+    if (error instanceof CrmError && error.status === 404) return null;
+    throw error;
+  }
+  if (!data || data.sku !== sku || typeof data.status !== "string" || typeof data.storefrontVisible !== "boolean") {
+    throw new CrmError(502);
+  }
+  if (data.status !== "active" || !data.storefrontVisible) return null;
+  if (!Array.isArray(data.prices) || !Array.isArray(data.images) || typeof data.availability !== "string"
+    || (data.availableQuantity !== null && !Number.isFinite(data.availableQuantity))) throw new CrmError(502);
   const price = data.prices.find((entry) => entry.currency === "EUR")?.price;
   if (!price || !Number.isFinite(price) || price < 0.01) return null;
   const translation = data.translations?.find((entry) => entry.locale === locale);
@@ -55,15 +68,23 @@ export async function productVariant(sku: string, locale: Locale, fresh = false)
     sku, name: model.names[locale], cents: Math.round(price * 100),
     color: translation?.color || english?.color || null,
     description: translation?.description || english?.description || null,
-    images: data.images.map(({ url }) => url).filter((url) => /^https:\/\/(media\.on-gadget\.com|w99cualo4tspebtl\.public\.blob\.vercel-storage\.com)\//.test(url)),
+    images: data.images.map(({ url }) => url).filter((url) => /^https:\/\/(media\.on-gadget\.com\/|w99cualo4tspebtl\.public\.blob\.vercel-storage\.com\/workspaces\/tbjcDiJpZCs065xbRAjUi0kiZBVS0d3O\/products\/)/.test(url)),
     available: data.availability === "in_stock" ? Math.max(0, Math.min(data.availableQuantity ?? 0, 20)) : 0,
   };
 }
 
+export async function readVariants(skus: string[], locale: Locale, fresh = false) {
+  const results = await Promise.allSettled(skus.map((sku) => productVariant(sku, locale, fresh)));
+  return {
+    variants: results.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : []),
+    failed: results.some((result) => result.status === "rejected"),
+  };
+}
+
 export async function catalog(locale: Locale) {
-  return (await Promise.all(assortment.map(async (model) => {
-    const results = await Promise.allSettled(model.skus.map((sku) => productVariant(sku, locale)));
-    const variants = results.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : []);
-    return { id: model.id, name: model.names[locale], variants };
-  }))).filter((model) => model.variants.length > 0);
+  const { variants, failed } = await readVariants(assortment.flatMap((model) => model.skus), locale);
+  const models = assortment.map((model) => ({
+    id: model.id, name: model.names[locale], variants: variants.filter(({ sku }) => model.skus.includes(sku)),
+  })).filter((model) => model.variants.length > 0);
+  return { models, failed };
 }

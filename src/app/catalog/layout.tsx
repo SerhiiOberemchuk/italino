@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { categoryLinks } from "@/lib/catalog/categories";
-import { getStoreBrands, getStoreCategories } from "@/lib/crm/catalog";
+import { catalogBrands, catalogCategories } from "./dictionaries";
 import { CatalogProvider } from "./catalog-context";
 import { CatalogFilters } from "./catalog-filters";
 import { CatalogHero, CatalogSubcategories } from "./catalog-hero";
@@ -9,19 +9,15 @@ import { CatalogFiltersSkeleton, CatalogHeroSkeleton, CatalogResultsSkeleton } f
 import { CatalogResultsFrame } from "./results-boundary";
 import styles from "../shop.module.css";
 
-/**
- * Дані оболонки каталогу — з кешу CRM, тож потрапляють у статичну оболонку й
- * під час переходів фільтри малюються одразу. Якщо CRM недоступна під час
- * збірки, порожні фільтри не запікаються: блок стає динамічним і повторює
- * запит уже під час відвідування.
- */
-async function shellData<T>(scope: string, load: () => Promise<T>): Promise<T> {
+/** Починаємо довідники одночасно з видачею. Ревалідація фільтрів
+ * не блокує статичну оболонку та незалежні картки товарів. */
+async function shellData<T>(scope: string, load: () => Promise<T[]>): Promise<T[]> {
+  await connection();
   try {
     return await load();
   } catch (error) {
     console.error(scope, error instanceof Error ? error.message : "Unknown error");
-    await connection();
-    return load();
+    return [];
   }
 }
 
@@ -32,8 +28,8 @@ async function shellData<T>(scope: string, load: () => Promise<T>): Promise<T> {
  * скелетоном тієї самої геометрії.
  */
 export default function CatalogLayout({ children }: LayoutProps<"/catalog">) {
-  const categories = shellData("[CRM categories]", async () => categoryLinks(await getStoreCategories()));
-  const brands = shellData("[CRM brands]", async () => (await getStoreBrands())
+  const categories = shellData("[CRM categories]", async () => categoryLinks(await catalogCategories()));
+  const brands = shellData("[CRM brands]", async () => (await catalogBrands())
     .map((brand) => brand.name)
     .sort((a, b) => a.localeCompare(b, "uk")));
 

@@ -8,7 +8,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/orde
   }
   try {
     const link = await getOrCreatePaymentLink((await params).orderId);
-    return Response.json({ checkoutUrl: link.checkoutUrl, expiresAt: link.expiresAt });
+    return Response.json({ checkoutUrl: link.checkoutUrl, expiresAt: link.expiresAt }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (error) {
     const status = error instanceof CrmError ? error.status : 502;
     if (status === 404) return Response.json({ error: "Замовлення не знайдено." }, { status: 404 });

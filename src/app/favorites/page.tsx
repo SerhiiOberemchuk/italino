@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { resolveFavoriteProducts } from "./actions";
+import { QuickAddProvider } from "@/components/catalog/quick-add";
 import { ProductCard } from "@/components/catalog/product-card";
 import { ProductCardSkeleton } from "@/components/catalog/product-card-skeleton";
 import type { ProductCard as ProductCardModel } from "@/lib/catalog/product-cards";
@@ -76,7 +77,9 @@ export default function FavoritesPage() {
         <>
           <p className="sr-only" role="status">{loading ? "Оновлюємо добірку…" : ""}</p>
           <div className={styles.grid}>
-            {visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}
+            <QuickAddProvider>
+              {visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}
+            </QuickAddProvider>
           </div>
           {pageCount > 1 ? (
             <nav className={styles.pager} aria-label="Сторінки добірки">

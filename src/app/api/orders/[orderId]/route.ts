@@ -7,7 +7,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/order
     return Response.json({ error: "Забагато запитів. Спробуйте за хвилину." }, { status: 429 });
   }
   try {
-    return Response.json(await getStoreOrderStatus((await params).orderId));
+    return Response.json(await getStoreOrderStatus((await params).orderId), {
+      headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+    });
   } catch (error) {
     const status = error instanceof CrmError && error.status === 404 ? 404 : 502;
     return Response.json({ error: status === 404 ? "Замовлення не знайдено." : "Не вдалося оновити стан замовлення." }, { status });

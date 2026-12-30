@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { QuickAddProvider } from "@/components/catalog/quick-add";
 import { ProductCard } from "@/components/catalog/product-card";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import type { ProductCard as ProductCardModel } from "@/lib/catalog/product-cards";
@@ -34,9 +35,11 @@ export function ProductRail({ eyebrow, title, href, linkLabel, products, emptyMe
         <p role="status">{emptyMessage ?? "Товарів поки немає."}</p>
       ) : (
         <div className={styles.grid}>
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
+          <QuickAddProvider>
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </QuickAddProvider>
         </div>
       )}
     </section>

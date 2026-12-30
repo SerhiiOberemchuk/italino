@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { catalog } from "../../lib/catalog";
 import { copy, isLocale, money } from "../../lib/messages";
 import { Photo } from "../../components/photo";
-
-export const dynamic = "force-dynamic";
 
 export default async function Home({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = copy[lang];
-  const models = await catalog(lang);
+  // Keep the response dynamic without disabling the individual SKU cache.
+  await connection();
+  const { models, failed } = await catalog(lang);
   const featured = models.flatMap(({ variants }) => variants).find(({ images }) => images.length);
   return <main className="wrap">
     <section className="hero">
@@ -19,6 +20,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
     </section>
     <section id="collection" aria-labelledby="collection-title">
       <h2 className="section-title" id="collection-title">{t.collection}</h2>
+      {failed && <p role="alert">{t.loadError} <a href={`/${lang}#collection`}>{t.retry}</a></p>}
       {models.length ? <div className="grid">{models.map(({ id, name, variants }) => {
         const prices = variants.map(({ cents }) => cents);
         const photo = variants.find(({ images }) => images.length)?.images[0];
@@ -29,7 +31,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             {!variants.some(({ available }) => available) && <p>{t.soldOut}</p>}
           </div>
         </Link>;
-      })}</div> : <p>{t.emptyCatalog}</p>}
+      })}</div> : !failed && <p>{t.emptyCatalog}</p>}
     </section>
   </main>;
 }

@@ -136,14 +136,11 @@ export type CrmCollectionDetail = CrmCollection & {
   products: { id: string; name: string; sku: string | null }[];
 };
 
-export type CrmOrderStatus =
-  | "pending"
-  | "confirmed"
-  | "processing"
-  | "shipped"
-  | "delivered"
-  | "cancelled"
-  | "refunded";
+export const CRM_ORDER_STATUSES = [
+  "pending", "confirmed", "processing", "ready_to_ship",
+  "shipped", "delivered", "cancelled", "refunded",
+] as const;
+export type CrmOrderStatus = (typeof CRM_ORDER_STATUSES)[number];
 
 export type CrmApiErrorDetail = {
   field: string;

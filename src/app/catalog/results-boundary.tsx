@@ -1,9 +1,18 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useCatalog } from "./catalog-context";
 import styles from "../shop.module.css";
+
+function DelayedSkeleton({ children }: { children: ReactNode }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 240);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? <div className={styles.resultsPending} aria-hidden="true">{children}</div> : null;
+}
 
 /**
  * Рамка результатів у layout каталогу. Поки перехід, запущений фільтрами чи
@@ -17,7 +26,7 @@ export function CatalogResultsFrame({ skeleton, children }: { skeleton: ReactNod
     <div className={styles.resultsFrame} data-pending={isPending || undefined} aria-busy={isPending}>
       <p className="sr-only" role="status">{isPending ? "Оновлюємо товари…" : ""}</p>
       <div className={styles.resultsContent}>{children}</div>
-      {isPending ? <div className={styles.resultsPending} aria-hidden="true">{skeleton}</div> : null}
+      {isPending ? <DelayedSkeleton>{skeleton}</DelayedSkeleton> : null}
     </div>
   );
 }

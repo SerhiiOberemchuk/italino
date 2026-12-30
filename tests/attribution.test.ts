@@ -86,7 +86,7 @@ describe("attribution parsing for the CRM", () => {
 
 describe("purchase event", () => {
   const order = {
-    orderId: "italino-1", number: "1", orderStatus: "confirmed", paymentStatus: "paid", totalAmount: "300.00", currency: "UAH",
+    orderId: "italino-1", transactionId:"analytics-1", number: "1", orderStatus: "confirmed", paymentStatus: "paid", totalAmount: "300.00", currency: "UAH",
     createdAt: "", updatedAt: "", paidAt: null,
     items: [
       { productId: "p1", name: "Рюкзак", sku: "S1", quantity: 2, unitPrice: 100, total: 200 },
@@ -98,13 +98,13 @@ describe("purchase event", () => {
     const storage = memoryStorage();
     const track = vi.fn(() => true);
     const conversion = vi.fn();
-    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe(true);
+    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe("sent");
     expect(track).toHaveBeenCalledWith("purchase", {
-      transaction_id: "italino-1", value: 300, currency: "UAH",
+      transaction_id: "analytics-1", value: 300, currency: "UAH",
       items: [{ item_id: "p1", item_name: "Рюкзак", price: 100, quantity: 2 }],
     });
-    expect(conversion).toHaveBeenCalledWith({ transaction_id: "italino-1", value: 300, currency: "UAH" });
-    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe(false);
+    expect(conversion).toHaveBeenCalledWith({ transaction_id: "analytics-1", value: 300, currency: "UAH" });
+    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe("skip");
     expect(track).toHaveBeenCalledTimes(1);
     expect(conversion).toHaveBeenCalledTimes(1);
   });
@@ -113,17 +113,17 @@ describe("purchase event", () => {
     const storage = memoryStorage();
     const track = vi.fn(() => false);
     const conversion = vi.fn();
-    expect(trackPurchaseOnce({ ...order, paymentStatus: "pending" }, storage, track, conversion)).toBe(false);
+    expect(trackPurchaseOnce({ ...order, paymentStatus: "pending" }, storage, track, conversion)).toBe("skip");
     expect(track).not.toHaveBeenCalled();
-    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe(false);
+    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe("retry");
     expect(conversion).not.toHaveBeenCalled();
     track.mockReturnValue(true);
-    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe(true);
+    expect(trackPurchaseOnce(order, storage, track, conversion)).toBe("sent");
     expect(conversion).toHaveBeenCalledTimes(1);
   });
 
   it("still sends when storage throws", () => {
     const broken = { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("x"); } };
-    expect(trackPurchaseOnce(order, broken, () => true, () => {})).toBe(true);
+    expect(trackPurchaseOnce(order, broken, () => true, () => {})).toBe("sent");
   });
 });

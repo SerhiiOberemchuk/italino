@@ -4,17 +4,17 @@ import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import type { CartItem } from "@/lib/cart-item";
 import { sellableQuantity } from "@/lib/catalog/variants";
-import { getLiveCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
+import { getLiveCapabilities, getLiveProductsBySkus } from "@/lib/crm/catalog";
+import { modelTag, skuTag } from "@/lib/crm/revalidate-tags";
 import { crmPost, CrmError } from "@/lib/crm/client";
 import { getEurUahRate } from "@/lib/crm/currency-rates";
-import { getOrCreatePaymentLink, getStoreOrderStatus } from "@/lib/crm/orders";
+import { getOrCreatePaymentLink, getStoreOrderStatus, paymentLinkForNewOrder } from "@/lib/crm/orders";
 import type { CrmOrderIntakeResponse, CrmProduct } from "@/lib/crm/types";
 import { parseAttributionInput } from "@/lib/attribution";
 import { clientKeyFromHeaders, allowRequest } from "@/lib/rate-limit";
 import { includeDeliveryInPrices, italyDeliveryCharge, italyDeliveryEur } from "@/lib/shipping/italy";
 import { shippingMethod } from "@/lib/shipping/methods";
 import { formatDispatchDate, nextDispatch } from "@/lib/shipping/schedule";
-import { storefrontUrl } from "@/lib/site-url";
 import { ROZETKAPAY_PAYMENT_KEY } from "@/lib/store";
 import { checkoutContactErrors, type CheckoutFieldErrors } from "@/lib/checkout/contact-validation";
 
@@ -103,16 +103,14 @@ async function reconcileCart(requested: RequestedLine[]): Promise<{
   cartChanged: boolean;
   modelKeys: string[];
 }> {
-  const liveProducts = new Map(
-    (await Promise.all(requested.map(async ({ sku }) => [sku, await getLiveProductBySku(sku)] as const)))
-      .filter((entry): entry is readonly [string, CrmProduct] => entry[1] !== null),
-  );
+  const liveProducts = await getLiveProductsBySkus(requested.map(({ sku }) => sku));
   const cartItems: CartItem[] = [];
   const modelKeys = new Set<string>();
   let cartChanged = false;
 
   for (const line of requested) {
     const product = liveProducts.get(line.sku);
+    if (product) modelKeys.add(product.productGroupId ?? product.id);
     if (
       !product
       || !product.sku
@@ -133,7 +131,6 @@ async function reconcileCart(requested: RequestedLine[]): Promise<{
       continue;
     }
     cartItems.push(currentCartItem(product, quantity));
-    modelKeys.add(product.productGroupId ?? product.id);
     if (quantity !== line.quantity || product.price !== line.price || product.currency !== line.currency) {
       cartChanged = true;
     }
@@ -163,31 +160,29 @@ async function cartAfterStockRefusal(requested: RequestedLine[], error: CrmError
   return clamped.length ? (await reconcileCart(clamped)).cartItems : [];
 }
 
-function validPaymentUrl(value: string | undefined): value is string {
-  if (!value) return false;
+function invalidatePurchase(modelKeys: string[], requested: RequestedLine[]) {
   try {
-    return new URL(value).protocol === "https:";
+    for (const key of modelKeys) revalidateTag(modelTag(key), { expire: 0 });
+    for (const item of requested) revalidateTag(skuTag(item.sku), { expire: 0 });
   } catch {
-    return false;
+    console.error("[Checkout] cache invalidation failed");
   }
 }
 
-async function recoverCheckout(orderId: string): Promise<CheckoutActionState | null> {
+// Лише успішний дедуплікований POST підтверджує збіг даних покупця й доставки.
+// Наявність замовлення з тим самим ID не означає, що виправлена адреса збережена.
+async function recoverCheckout(
+  orderId: string, modelKeys: string[], requested: RequestedLine[], conflict = false,
+): Promise<CheckoutActionState | null> {
   try {
-    const order = await getStoreOrderStatus(orderId);
-    let paymentUrl: string | undefined;
-    try {
-      const payment = await getOrCreatePaymentLink(orderId);
-      if (validPaymentUrl(payment.checkoutUrl)) paymentUrl = payment.checkoutUrl;
-    } catch {
-      // The order is safe; its status page can retry payment-link creation.
-    }
+    await getStoreOrderStatus(orderId);
+    invalidatePurchase(modelKeys, requested);
     return {
-      status: "success",
+      status: "error",
       orderId,
-      paymentUrl,
-      paymentPending: !paymentUrl,
-      total: Number(order.totalAmount),
+      message: conflict
+        ? "Замовлення вже створено з іншими даними. Зміни не збережено. Перед оплатою узгодьте їх із менеджером."
+        : "Ми знайшли ваше попереднє замовлення. Перевірте його, перш ніж оплачувати. Щоб змінити дані, зверніться до менеджера.",
     };
   } catch (error) {
     if (error instanceof CrmError && error.status === 404) return null;
@@ -196,6 +191,7 @@ async function recoverCheckout(orderId: string): Promise<CheckoutActionState | n
 }
 
 function checkoutError(error: unknown): string {
+  if (error instanceof CrmError && error.status === 429) return "Забагато запитів до магазину. Спробуйте за хвилину.";
   if (error instanceof CrmError && (error.code === "CONNECTION_FAILED" || error.status >= 500)) {
     return "Сервіс замовлень тимчасово недоступний. Спробуйте ще раз.";
   }
@@ -243,11 +239,14 @@ export async function submitCheckout(
   }
 
   try {
-    const { cartItems, cartChanged, modelKeys } = await reconcileCart(requested);
-
-    const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const quotedDelivery = text(formData.get("deliveryCost"), 30);
+    const [cart, capabilities, requestedRate] = await Promise.all([
+      reconcileCart(requested), getLiveCapabilities(), quotedDelivery === "0" ? null : getEurUahRate(),
+    ]);
+    const { cartItems, cartChanged, modelKeys } = cart;
+    const total = cartItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
     if (cartChanged || cartItems.length !== requested.length) {
-      const existing = await recoverCheckout(orderId);
+      const existing = await recoverCheckout(orderId, modelKeys, requested);
       if (existing) return existing;
       return {
         status: "cart_changed",
@@ -257,7 +256,6 @@ export async function submitCheckout(
       };
     }
 
-    const [capabilities, eurRate] = await Promise.all([getLiveCapabilities(), getEurUahRate()]);
     if (
       capabilities.cart.currency !== "UAH"
       || (capabilities.cart.minOrderAmount !== null && total < capabilities.cart.minOrderAmount)
@@ -277,15 +275,16 @@ export async function submitCheckout(
     }
 
     const freeFrom = capabilities.cart.freeShippingThreshold;
+    const eurRate = quotedDelivery === "0" && (freeFrom === null || total < freeFrom)
+      ? await getEurUahRate() : requestedRate;
     const deliveryCost = italyDeliveryCharge(cartItems, total, eurRate, freeFrom);
     if (deliveryCost === null) {
-      const existing = await recoverCheckout(orderId);
+      const existing = await recoverCheckout(orderId, modelKeys, requested);
       if (existing) return existing;
       return { status: "error", message: "Не вдалося розрахувати доставку. Спробуйте пізніше." };
     }
-    const quotedDelivery = text(formData.get("deliveryCost"), 30);
     if (!/^\d+$/.test(quotedDelivery) || Number(quotedDelivery) !== deliveryCost) {
-      const existing = await recoverCheckout(orderId);
+      const existing = await recoverCheckout(orderId, modelKeys, requested);
       if (existing) return existing;
       return { status: "cart_changed", message: "Вартість доставки змінилася. Перевірте підсумок перед оплатою.", items: cartItems, total, deliveryRate: eurRate, freeShippingFrom: freeFrom };
     }
@@ -308,6 +307,7 @@ export async function submitCheckout(
         ...(attribution ? { attribution } : {}),
         stockCheck: "strict",
         currency: "UAH",
+        shippingThresholdAmount: total.toFixed(2),
         items: lines,
         customer: {
           firstName,
@@ -335,10 +335,11 @@ export async function submitCheckout(
         ].join(" "),
       });
     } catch (error) {
-      if (error instanceof CrmError && error.status === 409) {
-        const existing = await recoverCheckout(orderId);
+      if (error instanceof CrmError && (error.status === 409 || error.status >= 500 ||
+        error.code === "CONNECTION_FAILED" || error.code === "INVALID_RESPONSE")) {
+        const existing = await recoverCheckout(orderId, modelKeys, requested, error.code === "IDEMPOTENCY_CONFLICT");
         if (existing) return existing;
-        if (error.reason === "insufficient_stock") {
+        if (error.status === 409 && error.reason === "insufficient_stock") {
           const items = await cartAfterStockRefusal(requested, error);
           return {
             status: "cart_changed",
@@ -351,31 +352,19 @@ export async function submitCheckout(
       throw error;
     }
 
-    // Залишок куплених товарів змінився: їхні сторінки тримаються в кеші днями,
-    // тож скидаємо саме їх, а не весь каталог (рішення 2026-12-08).
-    // Замовлення вже в CRM: збій скидання кешу не має робити його невдалим.
-    if (!order.data.deduplicated) {
-      try {
-        for (const key of modelKeys) revalidateTag(`product-${key.slice(0, 180)}`, { expire: 0 });
-      } catch (error) {
-        console.error("[Checkout] cache invalidation failed", error);
-      }
+    if (order.data.externalId !== orderId || typeof order.data.deduplicated !== "boolean") {
+      throw new CrmError("INVALID_ORDER", 502);
     }
+    // Відповідь першого POST могла загубитися, тому й повтор оновлює обидва кеші.
+    invalidatePurchase(modelKeys, requested);
 
     let paymentUrl: string | undefined;
     let paymentPending = false;
     try {
-      if (order.data.deduplicated) {
-        const link = await getOrCreatePaymentLink(orderId);
-        if (validPaymentUrl(link.checkoutUrl)) paymentUrl = link.checkoutUrl;
-      } else {
-        const returnUrl = storefrontUrl(`/order/${encodeURIComponent(orderId)}`);
-        const link = await crmPost<{ data: { checkoutUrl: string } }>(
-          `orders/${encodeURIComponent(orderId)}/payment-link`,
-          { provider: ROZETKAPAY_PAYMENT_KEY, ttl: "24h", ...(returnUrl ? { returnUrl } : {}) },
-        );
-        if (validPaymentUrl(link.data.checkoutUrl)) paymentUrl = link.data.checkoutUrl;
-      }
+      const link = order.data.deduplicated
+        ? await getOrCreatePaymentLink(orderId)
+        : await paymentLinkForNewOrder(orderId, total + deliveryCost);
+      paymentUrl = link.checkoutUrl;
       paymentPending = !paymentUrl;
     } catch {
       paymentPending = true;

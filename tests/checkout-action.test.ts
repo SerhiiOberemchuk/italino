@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitCheckout } from "@/app/checkout/actions";
-import { getLiveCapabilities, getLiveProductBySku } from "@/lib/crm/catalog";
+import { getLiveCapabilities, getLiveProductsBySkus } from "@/lib/crm/catalog";
+import { revalidateTag } from "next/cache";
 import { crmPost, CrmError } from "@/lib/crm/client";
 import { getEurUahRate } from "@/lib/crm/currency-rates";
-import { getOrCreatePaymentLink, getStoreOrderStatus } from "@/lib/crm/orders";
+import { getOrCreatePaymentLink, getStoreOrderStatus, paymentLinkForNewOrder } from "@/lib/crm/orders";
 import { ROZETKAPAY_PAYMENT_KEY } from "@/lib/store";
 import type { CrmProduct } from "@/lib/crm/types";
 vi.mock("next/headers", () => ({headers:vi.fn(async () => new Headers())}));
 vi.mock("next/cache", () => ({revalidateTag:vi.fn()}));
 vi.mock("@/lib/rate-limit", () => ({allowRequest:()=>true,clientKeyFromHeaders:()=>"test"}));
-vi.mock("@/lib/crm/catalog", () => ({getLiveCapabilities:vi.fn(),getLiveProductBySku:vi.fn()}));
-vi.mock("@/lib/crm/orders", () => ({getOrCreatePaymentLink:vi.fn(),getStoreOrderStatus:vi.fn()}));
+vi.mock("@/lib/crm/catalog", () => ({getLiveCapabilities:vi.fn(),getLiveProductsBySkus:vi.fn()}));
+vi.mock("@/lib/crm/orders", () => ({getOrCreatePaymentLink:vi.fn(),getStoreOrderStatus:vi.fn(),paymentLinkForNewOrder:vi.fn()}));
 vi.mock("@/lib/crm/client", async (original) => ({...await original<typeof import("@/lib/crm/client")>(),crmPost:vi.fn()}));
 vi.mock("@/lib/crm/currency-rates", () => ({ getEurUahRate: vi.fn() }));
 const id = "b3e83870-8914-4f4e-8010-bdc7fd31aabc";
@@ -24,7 +25,8 @@ function checkoutData() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getEurUahRate).mockResolvedValue(50);
-  vi.mocked(getLiveProductBySku).mockResolvedValue(product);
+  vi.mocked(getLiveProductsBySkus).mockResolvedValue(new Map([["SKU-1", product]]));
+  vi.mocked(paymentLinkForNewOrder).mockResolvedValue({checkoutUrl:"https://pay.rozetkapay.com/new"} as Awaited<ReturnType<typeof paymentLinkForNewOrder>>);
   vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:null},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
   vi.stubEnv("SITE_URL", "https://italino.shop");
   vi.mocked(getStoreOrderStatus).mockResolvedValue({totalAmount:100} as unknown as Awaited<ReturnType<typeof getStoreOrderStatus>>);
@@ -33,7 +35,7 @@ beforeEach(() => {
 describe("checkout server contract", () => {
   it("charges nothing for delivery at the CRM threshold, even if the euro rate is unavailable", async () => {
     vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:5000},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
-    vi.mocked(getLiveProductBySku).mockResolvedValue({...product, price:5000});
+    vi.mocked(getLiveProductsBySkus).mockResolvedValue(new Map([["SKU-1",{...product, price:5000}]]));
     vi.mocked(getEurUahRate).mockResolvedValue(null);
     vi.mocked(crmPost).mockImplementation(async (path: string) => path === "orders" ? {data:{externalId:`italino-${id}`,deduplicated:false}} : {data:{checkoutUrl:"https://payments.example.com/new"}});
     const data = checkoutData();
@@ -43,7 +45,23 @@ describe("checkout server contract", () => {
     const body = vi.mocked(crmPost).mock.calls.find(([path])=>path === "orders")![1] as { items: {unitPrice:number}[]; delivery:{shippingPayer:string} };
     expect(result).toMatchObject({status:"success",total:5000});
     expect(body.items[0].unitPrice).toBe(5000);
+    expect(body).toHaveProperty("shippingThresholdAmount", "5000.00");
+    expect(getEurUahRate).not.toHaveBeenCalled();
     expect(body.delivery.shippingPayer).toBe("shop");
+  });
+  it.each([[4900,350],[5100,0]])("reports merchandise separately at %i UAH",async(price,delivery)=>{
+    vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:5000},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
+    vi.mocked(getLiveProductsBySkus).mockResolvedValue(new Map([["SKU-1",{...product,price}]]));
+    vi.mocked(crmPost).mockResolvedValue({data:{externalId:`italino-${id}`,deduplicated:false}});
+    const form = checkoutData();
+    form.set("items",JSON.stringify([{sku:"SKU-1",quantity:1,price,currency:"UAH"}]));
+    form.set("deliveryCost",String(delivery));
+    expect(await submitCheckout({status:"idle"},form)).toMatchObject({status:"success",total:price+delivery});
+    expect(crmPost).toHaveBeenCalledWith("orders",expect.objectContaining({
+      shippingThresholdAmount:price.toFixed(2),items:[expect.objectContaining({unitPrice:price+delivery})],
+    }));
+    expect(revalidateTag).toHaveBeenCalledWith("product-product",{expire:0});
+    expect(revalidateTag).toHaveBeenCalledWith("sku-SKU-1",{expire:0});
   });
   it("asks for review when CRM changes the free-shipping threshold", async () => {
     vi.mocked(getLiveCapabilities).mockResolvedValue({cart:{currency:"UAH",minOrderAmount:null,freeShippingThreshold:100},payments:[{key:ROZETKAPAY_PAYMENT_KEY,paymentLink:true}]} as unknown as Awaited<ReturnType<typeof getLiveCapabilities>>);
@@ -72,7 +90,7 @@ describe("checkout server contract", () => {
     let submissions = 0;
     vi.mocked(crmPost).mockImplementation(async (path: string) => {
       if (path === "orders") {
-        if (++submissions > 1) throw new CrmError("HTTP_409",409);
+        if (++submissions > 1) return {data:{externalId:`italino-${id}`,deduplicated:true}};
         return {data:{externalId:`italino-${id}`,deduplicated:false}};
       }
       return {data:{checkoutUrl:"https://payments.example.com/new"}};
@@ -83,18 +101,39 @@ describe("checkout server contract", () => {
     expect(retry.orderId).toBe(first.orderId);
     const orders = vi.mocked(crmPost).mock.calls.filter(([path])=>path === "orders");
     expect(orders.map(([,body])=>(body as {externalId:string}).externalId)).toEqual([`italino-${id}`,`italino-${id}`]);
-    expect(vi.mocked(crmPost).mock.calls.filter(([path])=>path.endsWith("payment-link"))).toHaveLength(1);
+    expect(paymentLinkForNewOrder).toHaveBeenCalledTimes(1);
     expect(getOrCreatePaymentLink).toHaveBeenCalledTimes(1);
+  });
+  it("does not auto-pay a saved address after a lost response and edited retry", async () => {
+    vi.mocked(crmPost).mockRejectedValueOnce(new CrmError("CONNECTION_FAILED"))
+      .mockRejectedValueOnce(new CrmError("IDEMPOTENCY_CONFLICT",409));
+    const form = checkoutData();
+    const first = await submitCheckout({status:"idle"},form);
+    expect(first).toMatchObject({status:"error",orderId:`italino-${id}`});
+    form.set("branch", "Відділення №2");
+    const retry = await submitCheckout(first,form);
+    expect(retry).toMatchObject({status:"error",orderId:first.orderId});
+    expect(retry.message).toContain("Зміни не збережено");
+    expect(retry.paymentUrl).toBeUndefined();
+    expect(paymentLinkForNewOrder).not.toHaveBeenCalled();
+    expect(getOrCreatePaymentLink).not.toHaveBeenCalled();
+  });
+  it("still reconciles strict stock conflicts for a new order", async () => {
+    vi.mocked(crmPost).mockRejectedValueOnce(new CrmError("CONFLICT",409,undefined,"insufficient_stock",[
+      {sku:"SKU-1",field:"quantity",message:"No stock",available:0},
+    ]));
+    vi.mocked(getStoreOrderStatus).mockRejectedValueOnce(new CrmError("NOT_FOUND",404));
+    expect(await submitCheckout({status:"idle"},checkoutData())).toMatchObject({status:"cart_changed",items:[]});
   });
   it("returns field errors before accessing CRM for invalid contacts", async () => {
     const data = checkoutData(); data.set("email","invalid");
     const result = await submitCheckout({status:"idle"},data);
     expect(result.fieldErrors?.email).toBeTruthy();
-    expect(getLiveProductBySku).not.toHaveBeenCalled();
+    expect(getLiveProductsBySkus).not.toHaveBeenCalled();
     expect(crmPost).not.toHaveBeenCalled();
   });
   it("refreshes changed CRM prices instead of creating an order", async () => {
-    vi.mocked(getLiveProductBySku).mockResolvedValue({...product,price:120});
+    vi.mocked(getLiveProductsBySkus).mockResolvedValue(new Map([["SKU-1",{...product,price:120}]]));
     vi.mocked(getStoreOrderStatus).mockRejectedValueOnce(new CrmError("HTTP_404",404));
     const result = await submitCheckout({status:"idle"},checkoutData());
     expect(crmPost).not.toHaveBeenCalled();
@@ -102,7 +141,7 @@ describe("checkout server contract", () => {
     expect(result.items?.[0].price).toBe(120);
   });
   it("removes an unavailable SKU before creating an order", async () => {
-    vi.mocked(getLiveProductBySku).mockResolvedValue({...product,availableQuantity:0});
+    vi.mocked(getLiveProductsBySkus).mockResolvedValue(new Map([["SKU-1",{...product,availableQuantity:0}]]));
     vi.mocked(getStoreOrderStatus).mockRejectedValueOnce(new CrmError("HTTP_404",404));
     const result = await submitCheckout({status:"idle"},checkoutData());
     expect(result.status).toBe("cart_changed");

@@ -8,6 +8,8 @@ import { getStoreOrderStatus } from "@/lib/crm/orders";
 import { qualifiesForFreeShipping } from "@/lib/shipping/free-shipping";
 import styles from "../../shop.module.css";
 
+export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" } as const;
+
 async function Order({ params }: PageProps<"/order/[orderId]">) {
   const { orderId } = await params;
   let order;
@@ -18,9 +20,9 @@ async function Order({ params }: PageProps<"/order/[orderId]">) {
     throw error;
   }
   // Поріг читаємо поточний: він задається в CRM і змінюється рідко.
-  const freeFrom = order.currency === "UAH" ? await getFreeShippingThreshold() : null;
-  const freeShipping = qualifiesForFreeShipping(Number(order.totalAmount), freeFrom);
-  return <OrderStatus initialOrder={order} freeShipping={freeShipping} />;
+  const freeFrom = order.shippingPayer == null && order.currency === "UAH" ? await getFreeShippingThreshold() : null;
+  const freeShipping = qualifiesForFreeShipping(Number(order.shippingThresholdAmount ?? order.totalAmount), freeFrom);
+  return <OrderStatus key={orderId} initialOrder={order} freeShipping={freeShipping} />;
 }
 
 export default function Page(props: PageProps<"/order/[orderId]">) {

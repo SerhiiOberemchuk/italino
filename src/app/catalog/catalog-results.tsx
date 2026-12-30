@@ -1,15 +1,16 @@
 import type { Route } from "next";
 import { Suspense, type ReactNode } from "react";
-import { ProductCard } from "@/components/catalog/product-card";
+import { ProductCards } from "@/components/catalog/product-card";
+import type { CatalogCard, ProductCard } from "@/lib/catalog/product-cards";
 import {
   catalogQuery,
   getCatalogPage,
-  getStoreBrands,
   type CatalogPage,
   type CatalogSort,
 } from "@/lib/crm/catalog";
 import type { CrmCategory } from "@/lib/crm/types";
 import { CatalogLink } from "./catalog-context";
+import { catalogBrands } from "./dictionaries";
 import { CatalogResultsSkeleton } from "./catalog-skeletons";
 import { CatalogResultsBoundary } from "./results-boundary";
 import styles from "../shop.module.css";
@@ -18,6 +19,12 @@ export type CatalogSearchParams = Record<string, string | string[] | undefined>;
 
 function single(value: string | string[] | undefined): string {
   return typeof value === "string" ? value : "";
+}
+
+/** У сітці не потрібні категорії головної та дата оновлення sitemap. */
+function gridCard(card: CatalogCard): ProductCard {
+  const { id, href, name, brand, image, imageAlt, price, compareAtPrice, currency, colors, sizes, badge, discountPercent } = card;
+  return { id, href, name, brand, image, imageAlt, price, compareAtPrice, currency, colors, sizes, badge, discountPercent };
 }
 
 /** Поточні параметри плюс потрібна сторінка; `page=1` в адресу не пишемо. */
@@ -59,7 +66,10 @@ export async function CatalogResults({ params, category, basePath }: CatalogResu
   const discounted = params.discounted === "true";
   const requested = Number(single(params.page) || 1);
 
-  const brands = await getStoreBrands();
+  const brands = brandName ? await catalogBrands().catch(() => null) : [];
+  if (!brands) {
+    return <p role="alert">Не вдалося завантажити фільтр бренду. <a href={pageHref(basePath, params, Number.isInteger(requested) ? requested : 1)}>Повторити</a></p>;
+  }
   const brand = brands.find((item) => item.name === brandName);
   const query = (page: number) => catalogQuery({
     page,
@@ -91,7 +101,7 @@ export async function CatalogResults({ params, category, basePath }: CatalogResu
 
       {cards.length ? (
         <div className={styles.grid}>
-          {cards.map((product) => <ProductCard key={product.id} product={product} />)}
+          <ProductCards products={cards.map(gridCard)} />
         </div>
       ) : (
         <div className={styles.empty}>

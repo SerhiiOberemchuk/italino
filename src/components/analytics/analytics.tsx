@@ -2,8 +2,9 @@
 
 import Clarity from "@microsoft/clarity";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import Script from "next/script";
 import { useEffect, useSyncExternalStore } from "react";
-import { CLARITY_PROJECT_ID, configureGoogleAds, GA_MEASUREMENT_ID } from "@/lib/analytics";
+import { CLARITY_PROJECT_ID, configureGoogleAds, configureOrderConversions, GA_MEASUREMENT_ID, isOrderPath } from "@/lib/analytics";
 
 function subscribeNever() {
   return () => {};
@@ -17,23 +18,40 @@ function subscribeNever() {
  * наші власні перевірки. На сервері відповідь завжди «ні» — аналітика
  * з'являється після гідрації, як і рекомендує Next для обох інструментів.
  *
- * Що збирається, описано в політиці конфіденційності; форма оформлення й
- * сторінка замовлення маскуються для Clarity атрибутом `data-clarity-mask`.
+ * На квитанції вимкнено Clarity й автоматичний перегляд. Події оплати
+ * передають окремий ідентифікатор транзакції та спільну адресу без ключа.
  */
 export function Analytics({ host }: { host: string }) {
-  const enabled = useSyncExternalStore(
+  const mode = useSyncExternalStore(
     subscribeNever,
-    () => window.location.hostname.replace(/^www\./, "") === host,
-    () => false,
+    () => window.location.hostname.replace(/^www\./, "") !== host ? "off"
+      : isOrderPath(window.location.pathname) ? "conversion" : "public",
+    () => "off",
   );
 
   useEffect(() => {
-    if (!enabled) return;
+    // У поточному next/script для inline-скрипта onReady викликається ще
+    // до вставки в DOM. Ефект батька виконується після обох дочірніх Script.
+    if (mode === "conversion") {
+      configureOrderConversions();
+      return;
+    }
+    if (mode !== "public") return;
     // `init` ідемпотентний — повторний виклик скрипт не дублює.
     Clarity.init(CLARITY_PROJECT_ID);
     // Ефекти дочірніх скриптів <GoogleAnalytics> виконуються раніше, тож це вже після config для GA4.
     configureGoogleAds();
-  }, [enabled]);
+  }, [mode]);
 
-  return enabled ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null;
+  if (mode === "conversion") {
+    return <>
+      <Script id="order-conversion-init">{`
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){window.dataLayer.push(arguments);}
+        gtag('js', new Date());
+      `}</Script>
+      <Script id="order-conversion" referrerPolicy="no-referrer" src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
+    </>;
+  }
+  return mode === "public" ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null;
 }
