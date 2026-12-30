@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ClockIcon, MailIcon, PhoneIcon } from "@/components/ui/icons";
 import { STORE } from "@/lib/store";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { ObriymMark } from "@/components/brand/obriym-mark";
 import { MastercardMark, ProstirMark, VisaMark } from "@/components/ui/payment-marks";
 import { SCHEDULE_COPY } from "@/lib/shipping/schedule";
 import styles from "./site-footer.module.css";
@@ -29,6 +28,7 @@ const COLUMNS = [
     title: "Інформація",
     links: [
       { label: "Контакти", href: "/contacts" },
+      { label: "Партнери", href: "/partners" },
       { label: "Публічна оферта", href: "/legal/offer" },
       { label: "Умови використання", href: "/legal/terms" },
       { label: "Політика конфіденційності", href: "/legal/privacy" },
@@ -97,11 +97,6 @@ export function SiteFooter() {
       <div className={styles.bottom}>
         <div className={`wrap ${styles.bottomInner}`}>
           <p>© 2026 Italino. Усі права захищено.</p>
-          <a className={styles.partner} href="https://obriym-crm.com" target="_blank" rel="noopener">
-            <span>Технологічний партнер</span>
-            <ObriymMark />
-            <span className={styles.partnerName}>Obriym CRM</span>
-          </a>
           <ul className={styles.legal}>
             <li>
               <Link href="/legal/offer">Публічна оферта</Link>

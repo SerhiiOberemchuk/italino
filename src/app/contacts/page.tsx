@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { SellerDetails } from "@/components/legal/seller-details";
 import { getCustomerAccount } from "@/lib/crm/catalog";
@@ -72,14 +73,10 @@ export default function Page() {
 
         <section className={styles.section}>
           <h2>Партнери</h2>
-          <ul>
-            <li>
-              <a href="https://obriym-crm.com" target="_blank" rel="noopener">Obriym CRM</a> — технологічний партнер:
-              облік замовлень, товарів і статусів оплати;
-            </li>
-            <li>RozetkaPay (ТОВ «РОЗЕТКА ПЕЙ») — прийом онлайн-платежів;</li>
-            <li>Нова Пошта — доставка замовлень по Україні.</li>
-          </ul>
+          <p>Хто допомагає нам обробляти замовлення, приймати оплату й доставляти покупки?</p>
+          <p>
+            <Link href="/partners">Переглянути партнерів Italino</Link>
+          </p>
         </section>
       </div>
     </main>

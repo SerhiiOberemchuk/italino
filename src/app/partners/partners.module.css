@@ -1,0 +1,13 @@
+.page {
+  /* Залишаємо видимими смугу доставки й шапку після переходу з футера. */
+  scroll-margin-top: 144px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  font-weight: 600;
+  white-space: nowrap;
+}

@@ -5,7 +5,7 @@ import { urlsetResponse, type SitemapUrl } from "@/lib/seo/sitemap-xml";
 import { publicSiteUrl } from "@/lib/site-url";
 
 const STATIC_PATHS = [
-  "/", "/catalog", "/brands", "/delivery", "/returns", "/contacts",
+  "/", "/catalog", "/brands", "/delivery", "/returns", "/contacts", "/partners",
   "/legal/offer", "/legal/terms", "/legal/privacy", "/legal/payment",
 ];
 
@@ -22,7 +22,7 @@ export async function GET(): Promise<Response> {
 
   const entries: SitemapUrl[] = STATIC_PATHS.map((path) => ({
     url: url(path),
-    changeFrequency: path.startsWith("/legal/") || path === "/contacts" || path === "/returns"
+    changeFrequency: path.startsWith("/legal/") || ["/contacts", "/returns", "/partners"].includes(path)
       ? "yearly"
       : "weekly",
     priority: path === "/" ? 1 : path === "/catalog" ? 0.9 : 0.5,
